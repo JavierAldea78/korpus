@@ -29,6 +29,8 @@ export type ManifestRecord = {
   unpaywall_host_type?: string;
   unpaywall_license?: string;
   eligible_for_pdf_download?: boolean;
+  pdf_downloaded_at?: string;
+  pdf_source_url?: string;
 };
 
 export const manifestColumns: Array<keyof ManifestRecord> = [
@@ -56,7 +58,9 @@ export const manifestColumns: Array<keyof ManifestRecord> = [
   "unpaywall_best_pdf_url",
   "unpaywall_host_type",
   "unpaywall_license",
-  "eligible_for_pdf_download"
+  "eligible_for_pdf_download",
+  "pdf_downloaded_at",
+  "pdf_source_url"
 ];
 
 function escapeCsvValue(value: unknown): string {

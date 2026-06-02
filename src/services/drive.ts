@@ -177,6 +177,32 @@ export async function updateTextFile(
   };
 }
 
+export async function uploadBufferFile(
+  drive: DriveClient,
+  parentFolderId: string,
+  fileName: string,
+  mimeType: string,
+  content: Buffer
+): Promise<DriveItemMetadata> {
+  const created = await drive.files.create({
+    requestBody: {
+      name: fileName,
+      parents: [parentFolderId]
+    },
+    media: {
+      mimeType,
+      body: Readable.from(content)
+    },
+    fields: "id,name,mimeType,webViewLink"
+  });
+
+  if (!created.data.id) {
+    throw new Error(`Google Drive did not return a file ID for ${fileName}.`);
+  }
+
+  return toDriveItemMetadata(created.data, driveFileUrl(created.data.id));
+}
+
 export async function uploadCorpusFilePlan(
   drive: DriveClient,
   context: CorpusRunContext,

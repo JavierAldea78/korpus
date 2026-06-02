@@ -87,7 +87,9 @@ export function createPaperManifestRecord(
     unpaywall_best_pdf_url: paper.unpaywall_best_pdf_url,
     unpaywall_host_type: paper.unpaywall_host_type,
     unpaywall_license: paper.unpaywall_license,
-    eligible_for_pdf_download: paper.eligible_for_pdf_download
+    eligible_for_pdf_download: paper.eligible_for_pdf_download,
+    pdf_downloaded_at: paper.pdf_downloaded_at,
+    pdf_source_url: paper.pdf_source_url
   };
 }
 
@@ -130,16 +132,18 @@ PDFs were not downloaded by Korpus in this milestone.
 - Unpaywall OA status: ${record.unpaywall_oa_status ?? "not resolved"}
 - Legal PDF candidate: ${yesNo(!!record.unpaywall_best_pdf_url)}
 - Eligible for future PDF download: ${yesNo(!!record.eligible_for_pdf_download)}
+- PDF downloaded: ${record.download_status === "downloaded" ? `yes (${record.pdf_downloaded_at})` : record.download_status === "failed" ? `failed: ${record.error}` : "no"}
+${record.drive_url ? `- Drive PDF link: ${record.drive_url}\n` : ""}
 - Requires user authentication: ${yesNo(record.requires_user_authentication)}
-${record.unpaywall_best_pdf_url ? `- Legal PDF URL (metadata only): ${record.unpaywall_best_pdf_url}\n` : ""}
-- Note: PDF was not downloaded in this milestone.
+${record.unpaywall_best_pdf_url ? `- Legal PDF URL (source): ${record.unpaywall_best_pdf_url}\n` : ""}
+- Note: ${record.download_status === "downloaded" ? "PDF downloaded and uploaded to Drive." : "PDF was not downloaded or download failed."}
 
 ${record.abstract ? `### Abstract\n\n${record.abstract}\n` : "Abstract: unavailable\n"}`;
   });
 
   return `# Paper records
 
-These records are live paper metadata only. Korpus did not download PDFs, full text, or closed-access files in this milestone.
+These records include live paper metadata and legally downloaded OA PDFs when available.
 
 ${sections.join("\n")}
 `;
@@ -170,7 +174,11 @@ export function renderPaperRecordsCsv(records: NormalizedPaperRecord[]): string 
     "unpaywall_best_pdf_url",
     "unpaywall_host_type",
     "unpaywall_license",
-    "eligible_for_pdf_download"
+    "eligible_for_pdf_download",
+    "pdf_downloaded_at",
+    "pdf_source_url",
+    "drive_file_id",
+    "drive_url"
   ];
 
   const header = columns.join(",");
@@ -179,11 +187,27 @@ export function renderPaperRecordsCsv(records: NormalizedPaperRecord[]): string 
   return `${[header, ...rows].join("\n")}\n`;
 }
 
-export function renderFailedDownloadsCsv(): string {
-  return [
-    "korpus_note,download_attempted,reason",
-    csvValue("No PDF download was attempted in KORPUS-002 metadata-only milestone") +
-      ",false," +
-      csvValue("PDF download is disabled")
-  ].join("\n") + "\n";
+export function renderFailedDownloadsCsv(
+  failedDownloads: Array<{
+    title: string;
+    identifier: string;
+    source_url: string;
+    attempted_pdf_url: string;
+    reason: string;
+    timestamp: string;
+  }> = []
+): string {
+  const header = "title,identifier,source_url,attempted_pdf_url,reason,timestamp";
+  
+  if (failedDownloads.length === 0) {
+    return `${header}\n`;
+  }
+
+  const rows = failedDownloads.map((f) => 
+    [f.title, f.identifier, f.source_url, f.attempted_pdf_url, f.reason, f.timestamp]
+      .map(csvValue)
+      .join(",")
+  );
+
+  return `${[header, ...rows].join("\n")}\n`;
 }

@@ -7,6 +7,7 @@ import {
   createCorpusFolderStructure,
   createDriveClient,
   updateTextFile,
+  uploadBufferFile,
   uploadCorpusFilePlan
 } from "@/services/drive";
 import { createIdempotencyKey } from "@/services/idempotency";
@@ -25,6 +26,7 @@ import { createPaperSearchSummary } from "@/services/sourceSummary";
 import { searchCrossrefPapers } from "@/services/sources/crossref";
 import { searchOpenAlexPapers } from "@/services/sources/openalex";
 import { resolveUnpaywallForPapers } from "@/services/sources/unpaywall";
+import { downloadEligiblePdfs } from "@/services/pdfDownloader";
 import type { SourceSearchResult } from "@/services/sources/types";
 import type { CorpusRunContext, UploadedCorpusFile } from "@/services/types";
 
@@ -47,6 +49,8 @@ function buildRunResponse(run: KorpusRun, reused: boolean) {
     warnings: run.warnings,
     papersFound: run.papersFound,
     papersDeduplicated: run.papersDeduplicated,
+    pdfDownloadedCount: run.pdfDownloadedCount,
+    pdfFailedCount: run.pdfFailedCount,
     metadataOnlyCount: run.metadataOnlyCount,
     oaMetadataCount: run.oaMetadataCount,
     closedOrUnknownCount: run.closedOrUnknownCount,
@@ -157,6 +161,34 @@ export async function POST(request: NextRequest) {
       enabled: capabilities.oaResolutionEnabled
     });
 
+    const pdfResult = await downloadEligiblePdfs(paperRecords, capabilities.pdfDownloadEnabled);
+
+    for (const record of paperRecords) {
+      if (record.download_status === "downloaded" && record.pdf_url) {
+        const downloadResult = pdfResult.results.find(
+          (r) => r.success && r.fileName === record.pdf_url
+        );
+        if (downloadResult?.content) {
+          try {
+            const driveFile = await uploadBufferFile(
+              drive,
+              folderStructure.folders.papersOpenAccess.id,
+              downloadResult.fileName!,
+              "application/pdf",
+              downloadResult.content
+            );
+            record.drive_file_id = driveFile.id;
+            record.drive_url = driveFile.url;
+            record.pdf_url = driveFile.url;
+          } catch (uploadError) {
+            logServerError(`Failed to upload PDF for ${record.title}`, uploadError);
+            record.download_status = "failed";
+            record.error = `Upload failed: ${uploadError instanceof Error ? uploadError.message : String(uploadError)}`;
+          }
+        }
+      }
+    }
+
     const paperSearchSummary = createPaperSearchSummary({
       liveSearchEnabled: capabilities.liveSearchEnabled,
       oaResolutionEnabled: capabilities.oaResolutionEnabled,
@@ -164,6 +196,7 @@ export async function POST(request: NextRequest) {
       openalexResult,
       crossrefResult,
       unpaywallResult,
+      pdfResult,
       dedupedRecords: paperRecords
     });
     const sourceWarnings = [
@@ -175,6 +208,8 @@ export async function POST(request: NextRequest) {
       warnings: sourceWarnings,
       papersFound: paperSearchSummary.papersFound,
       papersDeduplicated: paperSearchSummary.papersDeduplicated,
+      pdfDownloadedCount: paperSearchSummary.pdfDownloadedCount,
+      pdfFailedCount: paperSearchSummary.pdfFailedCount,
       metadataOnlyCount: paperSearchSummary.metadataOnlyCount,
       oaMetadataCount: paperSearchSummary.oaMetadataCount,
       closedOrUnknownCount: paperSearchSummary.closedOrUnknownMetadataCount,

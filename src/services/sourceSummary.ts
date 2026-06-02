@@ -1,5 +1,6 @@
 import type { NormalizedPaperRecord, SourceSearchResult } from "./sources/types";
 import type { UnpaywallBatchResult } from "./sources/unpaywall";
+import type { PdfBatchDownloadResult } from "./pdfDownloader";
 
 export type PaperSearchSummary = {
   liveSearchEnabled: boolean;
@@ -13,6 +14,8 @@ export type PaperSearchSummary = {
   unpaywallRecordsChecked: number;
   unpaywallOaConfirmedCount: number;
   unpaywallEligibleForDownloadCount: number;
+  pdfDownloadedCount: number;
+  pdfFailedCount: number;
   papersFound: number;
   papersDeduplicated: number;
   metadataOnlyCount: number;
@@ -23,6 +26,7 @@ export type PaperSearchSummary = {
   unpaywallErrorsCount: number;
   sourceErrors: string[];
   sourceWarnings: string[];
+  failedDownloads: PdfBatchDownloadResult["failedRecords"];
 };
 
 export function createPaperSearchSummary(input: {
@@ -32,6 +36,7 @@ export function createPaperSearchSummary(input: {
   openalexResult: SourceSearchResult;
   crossrefResult?: SourceSearchResult;
   unpaywallResult?: UnpaywallBatchResult;
+  pdfResult?: PdfBatchDownloadResult;
   dedupedRecords: NormalizedPaperRecord[];
 }): PaperSearchSummary {
   const records = input.dedupedRecords;
@@ -48,6 +53,8 @@ export function createPaperSearchSummary(input: {
     unpaywallRecordsChecked: input.unpaywallResult?.recordsChecked ?? 0,
     unpaywallOaConfirmedCount: input.unpaywallResult?.oaConfirmedCount ?? 0,
     unpaywallEligibleForDownloadCount: input.unpaywallResult?.eligibleForDownloadCount ?? 0,
+    pdfDownloadedCount: input.pdfResult?.downloadedCount ?? 0,
+    pdfFailedCount: input.pdfResult?.failedCount ?? 0,
     papersFound: input.openalexResult.records.length + (input.crossrefResult?.records.length ?? 0),
     papersDeduplicated: records.length,
     metadataOnlyCount: records.filter((record) => record.download_status === "metadata_only").length,
@@ -67,6 +74,7 @@ export function createPaperSearchSummary(input: {
       ...input.openalexResult.warnings,
       ...(input.crossrefResult?.warnings ?? []),
       ...(input.unpaywallResult?.warnings ?? [])
-    ]
+    ],
+    failedDownloads: input.pdfResult?.failedRecords ?? []
   };
 }

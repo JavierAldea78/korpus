@@ -17,8 +17,8 @@ export type NormalizedPaperRecord = {
   abstract: string | null;
   oa_status: string | null;
   is_oa: boolean | null;
-  pdf_url: null;
-  download_status: "metadata_only";
+  pdf_url: string | null;
+  download_status: "metadata_only" | "downloaded" | "failed";
   rights_status: "metadata_only" | "open_access_metadata" | "closed_or_unknown_metadata";
   requires_user_authentication: boolean;
   notebooklm_ready: boolean;
@@ -32,6 +32,12 @@ export type NormalizedPaperRecord = {
   unpaywall_host_type?: string;
   unpaywall_license?: string;
   eligible_for_pdf_download?: boolean;
+
+  // PDF download fields
+  drive_file_id?: string;
+  drive_url?: string;
+  pdf_downloaded_at?: string;
+  pdf_source_url?: string;
 };
 
 export type SourceSearchResult = {

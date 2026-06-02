@@ -62,6 +62,8 @@ export function runRightsTests() {
     unpaywallRecordsChecked: 1,
     unpaywallOaConfirmedCount: 1,
     unpaywallEligibleForDownloadCount: 1,
+    pdfDownloadedCount: 1,
+    pdfFailedCount: 0,
     papersFound: 1,
     papersDeduplicated: 1,
     metadataOnlyCount: 1,
@@ -71,11 +73,13 @@ export function runRightsTests() {
     skippedNoDoiCount: 0,
     unpaywallErrorsCount: 0,
     sourceErrors: [],
-    sourceWarnings: []
+    sourceWarnings: [],
+    failedDownloads: []
   });
 
   assert.equal(reportWithSummary.oa_resolution_enabled, true);
   assert.equal(reportWithSummary.unpaywall_status, "SUCCESS");
   assert.equal(reportWithSummary.unpaywall_records_checked, 1);
   assert.equal(reportWithSummary.eligible_for_pdf_download_count, 1);
+  assert.equal(reportWithSummary.pdf_downloaded_count, 1);
 }

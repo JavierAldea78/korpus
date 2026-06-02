@@ -58,6 +58,8 @@ export function createPendingRun(input: {
     warnings: [],
     papersFound: 0,
     papersDeduplicated: 0,
+    pdfDownloadedCount: 0,
+    pdfFailedCount: 0,
     metadataOnlyCount: 0,
     oaMetadataCount: 0,
     closedOrUnknownCount: 0,

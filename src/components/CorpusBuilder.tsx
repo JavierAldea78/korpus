@@ -27,6 +27,8 @@ type BuildResult = {
   warnings: string[];
   papersFound: number;
   papersDeduplicated: number;
+  pdfDownloadedCount: number;
+  pdfFailedCount: number;
   metadataOnlyCount: number;
   oaMetadataCount: number;
   closedOrUnknownCount: number;
@@ -44,6 +46,8 @@ type RunStatusResponse = {
   warnings: string[];
   papersFound: number;
   papersDeduplicated: number;
+  pdfDownloadedCount: number;
+  pdfFailedCount: number;
   metadataOnlyCount: number;
   oaMetadataCount: number;
   closedOrUnknownCount: number;
@@ -62,6 +66,8 @@ type BuildError = {
   warnings?: string[];
   papersFound?: number;
   papersDeduplicated?: number;
+  pdfDownloadedCount?: number;
+  pdfFailedCount?: number;
   metadataOnlyCount?: number;
   oaMetadataCount?: number;
   closedOrUnknownCount?: number;
@@ -134,6 +140,8 @@ export function CorpusBuilder({
             warnings: payload.warnings ?? [],
             papersFound: payload.papersFound ?? 0,
             papersDeduplicated: payload.papersDeduplicated ?? 0,
+            pdfDownloadedCount: payload.pdfDownloadedCount ?? 0,
+            pdfFailedCount: payload.pdfFailedCount ?? 0,
             metadataOnlyCount: payload.metadataOnlyCount ?? 0,
             oaMetadataCount: payload.oaMetadataCount ?? 0,
             closedOrUnknownCount: payload.closedOrUnknownCount ?? 0,
@@ -185,6 +193,8 @@ export function CorpusBuilder({
         warnings: run.warnings,
         papersFound: run.papersFound,
         papersDeduplicated: run.papersDeduplicated,
+        pdfDownloadedCount: run.pdfDownloadedCount,
+        pdfFailedCount: run.pdfFailedCount,
         metadataOnlyCount: run.metadataOnlyCount,
         oaMetadataCount: run.oaMetadataCount,
         closedOrUnknownCount: run.closedOrUnknownCount,
@@ -321,6 +331,14 @@ export function CorpusBuilder({
             <div>
               <span>Deduplicated</span>
               <strong>{result.papersDeduplicated}</strong>
+            </div>
+            <div>
+              <span>OA PDFs downloaded</span>
+              <strong>{result.pdfDownloadedCount}</strong>
+            </div>
+            <div>
+              <span>PDF download failures</span>
+              <strong>{result.pdfFailedCount}</strong>
             </div>
             <div>
               <span>Metadata-only</span>

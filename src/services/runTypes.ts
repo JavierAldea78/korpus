@@ -25,6 +25,8 @@ export type KorpusRun = {
   warnings: string[];
   papersFound: number;
   papersDeduplicated: number;
+  pdfDownloadedCount: number;
+  pdfFailedCount: number;
   metadataOnlyCount: number;
   oaMetadataCount: number;
   closedOrUnknownCount: number;

@@ -117,6 +117,8 @@ function createCorpusSummary(
 - Unpaywall records checked: ${summary.unpaywallRecordsChecked}
 - Unpaywall OA confirmed: ${summary.unpaywallOaConfirmedCount}
 - Legal PDF candidates: ${summary.unpaywallEligibleForDownloadCount}
+- PDFs downloaded: ${summary.pdfDownloadedCount}
+- Failed PDF downloads: ${summary.pdfFailedCount}
 - Records requiring user authentication: ${summary.requiresAuthenticationCount}
 - Metadata-only records: ${summary.metadataOnlyCount}
 - OA metadata records: ${summary.oaMetadataCount}
@@ -127,6 +129,8 @@ function createCorpusSummary(
 - Unpaywall records checked: 0
 - Unpaywall OA confirmed: 0
 - Legal PDF candidates: 0
+- PDFs downloaded: 0
+- Failed PDF downloads: 0
 - Records requiring user authentication: 0
 - Metadata-only records: 0
 - OA metadata records: 0
@@ -150,7 +154,7 @@ ${cleanInlineText(context.query)}
 
 ${expandedQueries}
 
-## Search and OA Resolution counts
+## Search, OA Resolution, and PDF Download counts
 
 ${counts}
 
@@ -158,11 +162,14 @@ Generated support files include a README, NotebookLM import instructions, sugges
 
 ## What is missing
 
-This milestone (KORPUS-003) adds OA resolution but does not include PDF downloads, full text downloads, patents, closed-access documents, or source evidence beyond metadata records returned by supported source APIs. No PDFs were downloaded.
+This milestone (KORPUS-004) adds legal OA PDF downloads but does not include full text downloads (beyond PDFs), patents, closed-access documents, or institutional authentication automation. Closed-access documents remain metadata-only.
 
 ## How to proceed
 
-Open NotebookLM and import the generated Drive files manually. When future source search is enabled, review the manifest and rights report before importing any new documents.
+Open NotebookLM and import the generated Drive files manually.
+
+**NotebookLM recommendation:**
+Import downloaded PDFs from \`02_PAPERS_OA/\` plus \`paper_records.md\`, \`corpus_summary.md\`, and \`manifest.csv\`.
 
 ${liveSearchNote}
 ${oaResolutionNote}
@@ -236,7 +243,7 @@ export function createInitialCorpusFiles(
       relativePath: "01_MANIFEST/failed_downloads.csv",
       folderKey: "manifest",
       mimeType: "text/csv",
-      content: renderFailedDownloadsCsv(),
+      content: renderFailedDownloadsCsv(paperSearchSummary?.failedDownloads),
       notebooklmReady: false
     },
     {

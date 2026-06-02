@@ -21,6 +21,10 @@ export type RightsReport = {
   unpaywall_records_checked: number;
   unpaywall_oa_confirmed_count: number;
   eligible_for_pdf_download_count: number;
+  pdf_download_attempted_count: number;
+  pdf_downloaded_count: number;
+  pdf_download_failed_count: number;
+  skipped_not_eligible_count: number;
   skipped_no_doi_count: number;
   unpaywall_errors_count: number;
   failed_count: number;
@@ -63,6 +67,10 @@ export function createRightsReport(
     unpaywall_records_checked: paperSearchSummary?.unpaywallRecordsChecked ?? 0,
     unpaywall_oa_confirmed_count: paperSearchSummary?.unpaywallOaConfirmedCount ?? 0,
     eligible_for_pdf_download_count: paperSearchSummary?.unpaywallEligibleForDownloadCount ?? 0,
+    pdf_download_attempted_count: (paperSearchSummary?.pdfDownloadedCount ?? 0) + (paperSearchSummary?.pdfFailedCount ?? 0),
+    pdf_downloaded_count: paperSearchSummary?.pdfDownloadedCount ?? 0,
+    pdf_download_failed_count: paperSearchSummary?.pdfFailedCount ?? 0,
+    skipped_not_eligible_count: (paperSearchSummary?.papersDeduplicated ?? 0) - (paperSearchSummary?.unpaywallEligibleForDownloadCount ?? 0),
     skipped_no_doi_count: paperSearchSummary?.skippedNoDoiCount ?? 0,
     unpaywall_errors_count: paperSearchSummary?.unpaywallErrorsCount ?? 0,
     failed_count: records.filter((record) => record.download_status === "failed").length,
@@ -70,11 +78,11 @@ export function createRightsReport(
     generated_asset_count: records.filter((record) => record.source === "korpus_generated").length,
     notes: [
       "No closed-access PDFs were downloaded.",
-      "PDF download is not enabled in this milestone.",
+      "PDFs were downloaded only when Unpaywall metadata indicated an OA PDF candidate. Closed/unknown records remained metadata-only.",
       "Every generated asset and metadata record is marked as simulated=false because no fake sources or fake evidence are created."
     ],
     policy_notes: [
-      "KORPUS-003 performs Unpaywall OA resolution for DOI paper records.",
+      "KORPUS-004 performs legal OA PDF download for eligible records.",
       "Open-access metadata does not imply a PDF was downloaded.",
       "Closed or unknown-access records remain metadata-only and may require user authentication outside Korpus."
     ],

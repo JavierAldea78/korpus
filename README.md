@@ -15,6 +15,7 @@ Milestone 1 is implemented:
 - In-memory run registry with status, Drive folder tracking, errors, and same-day idempotency.
 - Live OpenAlex paper metadata search when `ENABLE_LIVE_SEARCH=true`.
 - Unpaywall OA resolution when `ENABLE_OA_RESOLUTION=true` and `UNPAYWALL_EMAIL` is set.
+- Legal OA PDF download when `ENABLE_PDF_DOWNLOAD=true` and `eligible_for_pdf_download=true`.
 - Metadata-only paper records in `paper_records.md`, `paper_records.csv`, `manifest.csv`, and `manifest.json`.
 - Crossref, Unpaywall, and patent connectors remain disabled or scaffolded. They never return fake results.
 
@@ -82,7 +83,7 @@ UNPAYWALL_EMAIL=
 OPENALEX_MAILTO=
 ENABLE_LIVE_SEARCH=true
 ENABLE_OA_RESOLUTION=true
-ENABLE_PDF_DOWNLOAD=false
+ENABLE_PDF_DOWNLOAD=true
 ENABLE_PATENT_SEARCH=false
 ```
 
@@ -199,11 +200,34 @@ OA resolution does not:
 
 If `ENABLE_OA_RESOLUTION=false`, Unpaywall is not queried.
 
+## Legal OA PDF Download
+
+KORPUS-004 adds legal OA PDF download when:
+
+```env
+ENABLE_PDF_DOWNLOAD=true
+```
+
+PDF download does:
+
+- Attempt download only for papers marked `eligible_for_pdf_download=true` by Unpaywall resolution.
+- Verify content-type and PDF magic numbers to ensure file integrity.
+- Upload successful downloads to the `02_PAPERS_OA/` Drive folder.
+- Record download status, Drive links, and failures in the manifest and reports.
+
+PDF download does not:
+
+- Download closed-access PDFs.
+- Bypass paywalls.
+- Automate institutional login.
+
+If `ENABLE_PDF_DOWNLOAD=false`, eligible candidates are identified but no downloads are attempted.
+
 ## Metadata-Only Records
 
 Paper metadata rows are not treated as downloaded documents. Individual paper rows normally have blank Drive file IDs because they live inside `paper_records.md` and the manifest, not as standalone PDFs. Use `paper_records.md`, `corpus_summary.md`, and `manifest.csv` as NotebookLM sources for this milestone.
 
-PDF download is intentionally deferred to KORPUS-004, where legal OA resolution results from KORPUS-003 can be used without mixing metadata records with document files.
+Legal OA PDFs are downloaded when available and stored in `02_PAPERS_OA/`. Closed-access papers remain metadata-only.
 
 ## Generated Drive structure
 
