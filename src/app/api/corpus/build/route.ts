@@ -11,6 +11,7 @@ import {
 } from "@/services/drive";
 import { createIdempotencyKey } from "@/services/idempotency";
 import { createGeneratedAssetRecord } from "@/services/manifest";
+import { createPaperManifestRecord, dedupePaperRecords } from "@/services/paperRecords";
 import { expandQuery } from "@/services/queryExpansion";
 import {
   createPendingRun,
@@ -20,6 +21,10 @@ import {
 } from "@/services/runLifecycle";
 import { getRunStore } from "@/services/runStore";
 import type { KorpusRun } from "@/services/runTypes";
+import { createPaperSearchSummary } from "@/services/sourceSummary";
+import { searchCrossrefPapers } from "@/services/sources/crossref";
+import { searchOpenAlexPapers } from "@/services/sources/openalex";
+import type { SourceSearchResult } from "@/services/sources/types";
 import type { CorpusRunContext, UploadedCorpusFile } from "@/services/types";
 
 export const runtime = "nodejs";
@@ -38,7 +43,25 @@ function buildRunResponse(run: KorpusRun, reused: boolean) {
     reused,
     files: run.filesCreated,
     error: run.error ?? null,
-    warnings: run.warnings
+    warnings: run.warnings,
+    papersFound: run.papersFound,
+    papersDeduplicated: run.papersDeduplicated,
+    metadataOnlyCount: run.metadataOnlyCount,
+    oaMetadataCount: run.oaMetadataCount,
+    closedOrUnknownCount: run.closedOrUnknownCount,
+    requiresAuthenticationCount: run.requiresAuthenticationCount,
+    sourceErrors: run.sourceErrors
+  };
+}
+
+function disabledCrossrefResult(): SourceSearchResult {
+  return {
+    source: "crossref",
+    status: "DISABLED",
+    records: [],
+    errors: [],
+    warnings: [],
+    rawCount: 0
   };
 }
 
@@ -117,7 +140,44 @@ export async function POST(request: NextRequest) {
       folderStructure
     };
 
-    const initialPlans = createInitialCorpusFiles(context, getCapabilities());
+    const capabilities = getCapabilities();
+    const openalexResult = await searchOpenAlexPapers({
+      query: activeRun.query,
+      expandedQueries: context.expandedQueries,
+      limit: 50,
+      mailto: process.env.OPENALEX_MAILTO?.trim() || undefined
+    });
+    const crossrefResult = await searchCrossrefPapers().catch(disabledCrossrefResult);
+    const paperRecords = dedupePaperRecords([...openalexResult.records, ...crossrefResult.records]);
+    const paperSearchSummary = createPaperSearchSummary({
+      liveSearchEnabled: capabilities.liveSearchEnabled,
+      pdfDownloadEnabled: capabilities.pdfDownloadEnabled,
+      openalexResult,
+      crossrefResult,
+      dedupedRecords: paperRecords
+    });
+    const sourceWarnings = [
+      ...paperSearchSummary.sourceWarnings,
+      ...paperSearchSummary.sourceErrors.map((error) => `Source error: ${error}`)
+    ];
+
+    await store.updateRun(activeRun.runId, {
+      warnings: sourceWarnings,
+      papersFound: paperSearchSummary.papersFound,
+      papersDeduplicated: paperSearchSummary.papersDeduplicated,
+      metadataOnlyCount: paperSearchSummary.metadataOnlyCount,
+      oaMetadataCount: paperSearchSummary.oaMetadataCount,
+      closedOrUnknownCount: paperSearchSummary.closedOrUnknownMetadataCount,
+      requiresAuthenticationCount: paperSearchSummary.requiresAuthenticationCount,
+      sourceErrors: paperSearchSummary.sourceErrors
+    });
+
+    const initialPlans = createInitialCorpusFiles(
+      context,
+      capabilities,
+      paperRecords,
+      paperSearchSummary
+    );
     const uploadedInitialFiles: UploadedCorpusFile[] = [];
 
     for (const plan of initialPlans) {
@@ -130,9 +190,18 @@ export async function POST(request: NextRequest) {
     }
 
     uploadedFiles = [...uploadedInitialFiles];
-    let records = uploadedFiles.map((file) => createGeneratedAssetRecord(context, file));
+    let records = [
+      ...uploadedFiles.map((file) => createGeneratedAssetRecord(context, file)),
+      ...paperRecords.map((paper) => createPaperManifestRecord(context.runId, paper))
+    ];
 
-    const manifestPlans = createManifestFilePlans(context, uploadedFiles, records);
+    const manifestPlans = createManifestFilePlans(
+      context,
+      uploadedFiles,
+      records,
+      paperRecords,
+      paperSearchSummary
+    );
     const uploadedManifestFiles: UploadedCorpusFile[] = [];
 
     for (const plan of manifestPlans) {
@@ -145,9 +214,18 @@ export async function POST(request: NextRequest) {
     }
 
     uploadedFiles = [...uploadedInitialFiles, ...uploadedManifestFiles];
-    records = uploadedFiles.map((file) => createGeneratedAssetRecord(context, file));
+    records = [
+      ...uploadedFiles.map((file) => createGeneratedAssetRecord(context, file)),
+      ...paperRecords.map((paper) => createPaperManifestRecord(context.runId, paper))
+    ];
 
-    const finalManifestPlans = createManifestFilePlans(context, uploadedFiles, records);
+    const finalManifestPlans = createManifestFilePlans(
+      context,
+      uploadedFiles,
+      records,
+      paperRecords,
+      paperSearchSummary
+    );
     const finalManifestByKey = new Map(finalManifestPlans.map((plan) => [plan.key, plan]));
     const updatedManifestFiles = await Promise.all(
       uploadedManifestFiles.map((file) => {

@@ -2,7 +2,14 @@ import type { KorpusCapabilities } from "../lib/env";
 import type { CorpusFilePlan, CorpusRunContext, UploadedCorpusFile } from "./types";
 import type { ManifestRecord } from "./manifest";
 import { buildManifestCsv, buildManifestJson } from "./manifest";
+import {
+  renderFailedDownloadsCsv,
+  renderPaperRecordsCsv,
+  renderPaperRecordsMarkdown
+} from "./paperRecords";
 import { createRightsReport } from "./rights";
+import type { PaperSearchSummary } from "./sourceSummary";
+import type { NormalizedPaperRecord } from "./sources/types";
 
 function cleanInlineText(value: string): string {
   return value.replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim();
@@ -12,8 +19,11 @@ function mdJson(value: unknown): string {
   return JSON.stringify(value, null, 2);
 }
 
-function createReadme(context: CorpusRunContext): string {
+function createReadme(context: CorpusRunContext, summary?: PaperSearchSummary): string {
   const query = cleanInlineText(context.query);
+  const sourceWarning = summary?.sourceWarnings.length
+    ? `\n## Source warnings\n\n${summary.sourceWarnings.map((warning) => `- ${warning}`).join("\n")}\n`
+    : "";
 
   return `# Korpus corpus: ${query}
 
@@ -29,11 +39,12 @@ This folder contains a NotebookLM-ready corpus scaffold for the R&D question abo
 
 ## Rights warning
 
-Milestone 1 generated support files only. No live literature search, patent search, closed-access PDF download, or paywall bypass was executed. Future source records must keep rights metadata in the manifest. Closed-access documents should remain metadata-only unless you have explicit rights to upload them.
+KORPUS-002 may include live paper metadata records, but no PDF, full text, patent document, closed-access file, paywall bypass, or institutional authentication automation was executed. Source records keep rights metadata in the manifest. Closed-access documents should remain metadata-only unless you have explicit rights to upload them.
 
 ## Use in NotebookLM
 
-Open NotebookLM, create a new notebook, add sources from Google Drive, and select the generated Markdown, CSV, and JSON files in this Drive folder. Start with README_corpus.md, corpus_summary.md, manifest.csv, rights_report.json, and suggested_questions.md.
+Open NotebookLM, create a new notebook, add sources from Google Drive, and select the generated Markdown, CSV, and JSON files in this Drive folder. Start with README_corpus.md, paper_records.md, corpus_summary.md, manifest.csv, rights_report.json, and suggested_questions.md.
+${sourceWarning}
 `;
 }
 
@@ -51,10 +62,12 @@ Corpus query: ${query}
 5. Select the generated Korpus files from this Drive folder.
 6. Suggested source groups:
    - Orientation: README_corpus.md and corpus_summary.md
+   - Paper metadata: paper_records.md
    - Traceability: manifest.csv, manifest.json, and rights_report.json
    - Research planning: suggested_questions.md
 7. Review NotebookLM source limits before adding future PDFs or large source sets.
 8. Do not upload closed-access documents unless you have rights to use them in NotebookLM.
+9. PDFs are not downloaded in this milestone.
 
 Korpus does not integrate directly with NotebookLM. Import is a manual Google Drive selection step.
 `;
@@ -85,11 +98,34 @@ ${questions.map((question, index) => `${index + 1}. ${question}`).join("\n")}
 
 function createCorpusSummary(
   context: CorpusRunContext,
-  capabilities: KorpusCapabilities
+  capabilities: KorpusCapabilities,
+  summary?: PaperSearchSummary
 ): string {
   const liveSearchNote = capabilities.liveSearchEnabled
-    ? "Live literature search is enabled in configuration, but this milestone build path only uploaded generated corpus support files."
+    ? "Live paper metadata search was enabled. PDF download is not enabled in this milestone."
     : "No live literature/patent search was executed.";
+  const expandedQueries = context.expandedQueries.map((query) => `- ${query}`).join("\n");
+  const counts = summary
+    ? `- OpenAlex records found: ${summary.openalexRawCount}
+- Crossref records found: ${summary.crossrefRawCount}
+- Deduplicated paper records: ${summary.papersDeduplicated}
+- Metadata-only records: ${summary.metadataOnlyCount}
+- OA metadata records: ${summary.oaMetadataCount}
+- Closed/unknown metadata records: ${summary.closedOrUnknownMetadataCount}
+- Records requiring user authentication: ${summary.requiresAuthenticationCount}`
+    : `- OpenAlex records found: 0
+- Crossref records found: 0
+- Deduplicated paper records: 0
+- Metadata-only records: 0
+- OA metadata records: 0
+- Closed/unknown metadata records: 0
+- Records requiring user authentication: 0`;
+  const warnings = summary?.sourceWarnings.length
+    ? `\n## Source warnings\n\n${summary.sourceWarnings.map((warning) => `- ${warning}`).join("\n")}\n`
+    : "";
+  const sourceErrors = summary?.sourceErrors.length
+    ? `\n## Source errors\n\n${summary.sourceErrors.map((error) => `- ${error}`).join("\n")}\n`
+    : "";
 
   return `# Corpus summary
 
@@ -99,23 +135,42 @@ Korpus created a Google Drive corpus folder for:
 
 ${cleanInlineText(context.query)}
 
-Generated support files include a README, NotebookLM import instructions, suggested questions, manifest files, a rights report, and this summary.
+## Expanded queries
+
+${expandedQueries}
+
+## Search counts
+
+${counts}
+
+Generated support files include a README, NotebookLM import instructions, suggested questions, paper metadata records when enabled, manifest files, a rights report, and this summary.
 
 ## What is missing
 
-This milestone does not include external papers, patents, OA PDFs, closed-access documents, or source evidence records. OpenAlex, Crossref, Unpaywall, and patent connectors are present as disabled stubs and must not be treated as source data.
+This milestone does not include PDF downloads, full text downloads, patents, closed-access documents, or source evidence beyond metadata records returned by supported source APIs. Crossref, Unpaywall, and patent connectors must not be treated as source data in this milestone.
 
 ## How to proceed
 
 Open NotebookLM and import the generated Drive files manually. When future source search is enabled, review the manifest and rights report before importing any new documents.
 
 ${liveSearchNote}
+
+## Suggested NotebookLM questions
+
+1. Which paper metadata records look most relevant to ${cleanInlineText(context.query)}?
+2. Which records are open-access metadata versus closed or unknown-access metadata?
+3. Which organisms, substrates, process conditions, and outcomes recur across the paper metadata?
+4. Which claims need a primary paper review before supporting an R&D decision?
+5. Which records should be prioritized for legal OA PDF resolution in the next milestone?
+${warnings}${sourceErrors}
 `;
 }
 
 export function createInitialCorpusFiles(
   context: CorpusRunContext,
-  capabilities: KorpusCapabilities
+  capabilities: KorpusCapabilities,
+  paperRecords: NormalizedPaperRecord[] = [],
+  paperSearchSummary?: PaperSearchSummary
 ): CorpusFilePlan[] {
   return [
     {
@@ -124,7 +179,7 @@ export function createInitialCorpusFiles(
       relativePath: "00_README/README_corpus.md",
       folderKey: "readme",
       mimeType: "text/markdown",
-      content: createReadme(context),
+      content: createReadme(context, paperSearchSummary),
       notebooklmReady: true
     },
     {
@@ -146,12 +201,39 @@ export function createInitialCorpusFiles(
       notebooklmReady: true
     },
     {
+      key: "paper_records_md",
+      fileName: "paper_records.md",
+      relativePath: "03_PAPERS_METADATA_ONLY/paper_records.md",
+      folderKey: "papersMetadataOnly",
+      mimeType: "text/markdown",
+      content: renderPaperRecordsMarkdown(paperRecords),
+      notebooklmReady: true
+    },
+    {
+      key: "paper_records_csv",
+      fileName: "paper_records.csv",
+      relativePath: "03_PAPERS_METADATA_ONLY/paper_records.csv",
+      folderKey: "papersMetadataOnly",
+      mimeType: "text/csv",
+      content: renderPaperRecordsCsv(paperRecords),
+      notebooklmReady: false
+    },
+    {
+      key: "failed_downloads_csv",
+      fileName: "failed_downloads.csv",
+      relativePath: "01_MANIFEST/failed_downloads.csv",
+      folderKey: "manifest",
+      mimeType: "text/csv",
+      content: renderFailedDownloadsCsv(),
+      notebooklmReady: false
+    },
+    {
       key: "corpus_summary",
       fileName: "corpus_summary.md",
       relativePath: "05_BRIEFING/corpus_summary.md",
       folderKey: "briefing",
       mimeType: "text/markdown",
-      content: createCorpusSummary(context, capabilities),
+      content: createCorpusSummary(context, capabilities, paperSearchSummary),
       notebooklmReady: true
     }
   ];
@@ -160,11 +242,20 @@ export function createInitialCorpusFiles(
 export function createManifestFilePlans(
   context: CorpusRunContext,
   uploadedFiles: UploadedCorpusFile[],
-  records: ManifestRecord[]
+  records: ManifestRecord[],
+  paperRecords: NormalizedPaperRecord[] = [],
+  paperSearchSummary?: PaperSearchSummary
 ): CorpusFilePlan[] {
-  const rightsReport = createRightsReport(records);
+  const rightsReport = createRightsReport(records, paperSearchSummary);
   const manifestCsv = buildManifestCsv(records);
-  const manifestJson = buildManifestJson(context, uploadedFiles, records, rightsReport);
+  const manifestJson = buildManifestJson(
+    context,
+    uploadedFiles,
+    records,
+    rightsReport,
+    paperRecords,
+    paperSearchSummary ?? null
+  );
 
   return [
     {

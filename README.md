@@ -13,7 +13,9 @@ Milestone 1 is implemented:
 - Upload of NotebookLM-ready generated corpus files.
 - Manifest and rights metadata for every generated corpus asset.
 - In-memory run registry with status, Drive folder tracking, errors, and same-day idempotency.
-- Disabled source connectors for OpenAlex, Crossref, Unpaywall, and patents. They never return fake results.
+- Live OpenAlex paper metadata search when `ENABLE_LIVE_SEARCH=true`.
+- Metadata-only paper records in `paper_records.md`, `paper_records.csv`, `manifest.csv`, and `manifest.json`.
+- Crossref, Unpaywall, and patent connectors remain disabled or scaffolded. They never return fake results.
 
 ## Local setup
 
@@ -75,7 +77,7 @@ KORPUS_ROOT_FOLDER_NAME=Korpus
 KORPUS_RUN_STORE=memory
 UNPAYWALL_EMAIL=
 OPENALEX_MAILTO=
-ENABLE_LIVE_SEARCH=false
+ENABLE_LIVE_SEARCH=true
 ENABLE_PDF_DOWNLOAD=false
 ENABLE_PATENT_SEARCH=false
 ```
@@ -138,6 +140,41 @@ FIRESTORE_PROJECT_ID=
 
 Firestore mode is scaffolded but intentionally not wired in this milestone. It does not run locally by default and no `gcloud` commands or billable resources are created by this repository.
 
+## Live Paper Metadata Search
+
+KORPUS-002 adds live paper metadata search through the OpenAlex Works API when:
+
+```env
+ENABLE_LIVE_SEARCH=true
+OPENALEX_MAILTO=you@example.com
+```
+
+`OPENALEX_MAILTO` is recommended for OpenAlex polite-pool contact metadata. If it is missing, Korpus still attempts OpenAlex search and records a warning in the run, README, corpus summary, and rights report.
+
+Live search does:
+
+- Search OpenAlex over the original query and deterministic expanded queries.
+- Normalize real source metadata into Korpus paper records.
+- Deduplicate by DOI, OpenAlex ID, then normalized title.
+- Add metadata-only paper rows to `manifest.csv` and `manifest.json`.
+- Generate NotebookLM-ready `03_PAPERS_METADATA_ONLY/paper_records.md`.
+
+Live search does not:
+
+- Download PDFs.
+- Download full text.
+- Bypass paywalls.
+- Automate institutional login.
+- Invent papers, DOIs, URLs, or evidence.
+
+If `ENABLE_LIVE_SEARCH=false`, Korpus does not call external source APIs and the corpus summary states that live search was disabled.
+
+## Metadata-Only Records
+
+Paper metadata rows are not treated as downloaded documents. Individual paper rows normally have blank Drive file IDs because they live inside `paper_records.md` and the manifest, not as standalone PDFs. Use `paper_records.md`, `corpus_summary.md`, and `manifest.csv` as NotebookLM sources for this milestone.
+
+PDF download is intentionally deferred to KORPUS-003, where legal OA resolution can be added without mixing metadata records with document files.
+
 ## Generated Drive structure
 
 ```text
@@ -195,6 +232,7 @@ Do not commit credentials or `.env.local`.
 ## Future milestones
 
 - OpenAlex/Crossref metadata search and manifest population.
+- Crossref supplementary metadata search if needed.
 - Unpaywall OA resolution using `UNPAYWALL_EMAIL`.
 - Legal OA PDF download only when a lawful PDF URL is available.
 - Patent record retrieval.

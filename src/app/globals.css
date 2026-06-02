@@ -266,7 +266,7 @@ textarea:focus {
 
 .result-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
   margin-top: 18px;
 }
@@ -314,6 +314,13 @@ pre {
   padding: 16px;
   font-size: 12px;
   line-height: 1.5;
+}
+
+.warning-list {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  color: var(--muted);
+  line-height: 1.45;
 }
 
 @media (max-width: 760px) {

@@ -55,7 +55,14 @@ export function createPendingRun(input: {
     createdAt: timestamp,
     updatedAt: timestamp,
     filesCreated: [],
-    warnings: []
+    warnings: [],
+    papersFound: 0,
+    papersDeduplicated: 0,
+    metadataOnlyCount: 0,
+    oaMetadataCount: 0,
+    closedOrUnknownCount: 0,
+    requiresAuthenticationCount: 0,
+    sourceErrors: []
   };
 }
 

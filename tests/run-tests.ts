@@ -1,5 +1,7 @@
 import { runIdempotencyTests } from "./idempotency.test";
 import { runManifestTests } from "./manifest.test";
+import { runOpenAlexTests } from "./openalex.test";
+import { runPaperRecordsTests } from "./paperRecords.test";
 import { runQueryExpansionTests } from "./queryExpansion.test";
 import { runRightsTests } from "./rights.test";
 import { runRunLifecycleTests } from "./runLifecycle.test";
@@ -7,6 +9,8 @@ import { runRunLifecycleTests } from "./runLifecycle.test";
 const testCases = [
   ["query expansion", runQueryExpansionTests],
   ["idempotency", runIdempotencyTests],
+  ["openalex normalization", runOpenAlexTests],
+  ["paper records", runPaperRecordsTests],
   ["run lifecycle", runRunLifecycleTests],
   ["manifest generation", runManifestTests],
   ["rights reporting", runRightsTests]

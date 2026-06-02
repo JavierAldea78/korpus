@@ -23,6 +23,13 @@ export type KorpusRun = {
   filesCreated: GeneratedFileRecord[];
   error?: string;
   warnings: string[];
+  papersFound: number;
+  papersDeduplicated: number;
+  metadataOnlyCount: number;
+  oaMetadataCount: number;
+  closedOrUnknownCount: number;
+  requiresAuthenticationCount: number;
+  sourceErrors: string[];
 };
 
 export interface RunStore {

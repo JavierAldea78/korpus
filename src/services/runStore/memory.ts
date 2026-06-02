@@ -4,7 +4,8 @@ function cloneRun(run: KorpusRun): KorpusRun {
   return {
     ...run,
     filesCreated: run.filesCreated.map((file) => ({ ...file })),
-    warnings: [...run.warnings]
+    warnings: [...run.warnings],
+    sourceErrors: [...run.sourceErrors]
   };
 }
 
@@ -51,7 +52,8 @@ export class InMemoryRunStore implements RunStore {
       filesCreated: patch.filesCreated
         ? patch.filesCreated.map((file) => ({ ...file }))
         : existingRun.filesCreated.map((file) => ({ ...file })),
-      warnings: patch.warnings ? [...patch.warnings] : [...existingRun.warnings]
+      warnings: patch.warnings ? [...patch.warnings] : [...existingRun.warnings],
+      sourceErrors: patch.sourceErrors ? [...patch.sourceErrors] : [...existingRun.sourceErrors]
     };
 
     this.runs.set(runId, nextRun);

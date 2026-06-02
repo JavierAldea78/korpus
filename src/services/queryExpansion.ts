@@ -26,6 +26,7 @@ export function expandQuery(query: string): string[] {
 
   if (lower.includes("solid state fermentation") || lower.includes("solid-state fermentation")) {
     expanded.push(
+      "solid state fermentation",
       "SSF",
       "solid-state fermentation",
       "fungal fermentation",

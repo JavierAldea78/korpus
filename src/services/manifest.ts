@@ -1,5 +1,7 @@
 import type { CorpusRunContext, UploadedCorpusFile } from "./types";
 import type { RightsReport } from "./rights";
+import type { PaperSearchSummary } from "./sourceSummary";
+import type { NormalizedPaperRecord } from "./sources/types";
 
 export type ManifestRecord = {
   korpus_run_id: string;
@@ -118,6 +120,7 @@ export type ManifestJson = {
     patents: number;
   };
   rights_summary: RightsReport;
+  paper_search: PaperSearchSummary | null;
   errors: string[];
   drive: {
     root_folder_id: string;
@@ -129,14 +132,19 @@ export type ManifestJson = {
     folders: Record<string, { id: string; url: string }>;
   };
   records: ManifestRecord[];
+  paper_records: NormalizedPaperRecord[];
 };
 
 export function buildManifestJson(
   context: CorpusRunContext,
   files: UploadedCorpusFile[],
   records: ManifestRecord[],
-  rightsReport: RightsReport
+  rightsReport: RightsReport,
+  paperRecords: NormalizedPaperRecord[] = [],
+  paperSearchSummary: PaperSearchSummary | null = null
 ): ManifestJson {
+  const metadataOnlyRecords = records.filter((record) => record.download_status === "metadata_only");
+
   return {
     run: {
       korpus_run_id: context.runId,
@@ -155,13 +163,14 @@ export function buildManifestJson(
     })),
     source_counts: {
       generated_files: files.length,
-      live_literature_results: 0,
+      live_literature_results: paperRecords.length,
       open_access_pdfs: 0,
-      metadata_only_records: 0,
+      metadata_only_records: metadataOnlyRecords.length,
       patents: 0
     },
     rights_summary: rightsReport,
-    errors: [],
+    paper_search: paperSearchSummary,
+    errors: paperSearchSummary?.sourceErrors ?? [],
     drive: {
       root_folder_id: context.folderStructure.root.id,
       root_folder_url: context.folderStructure.root.url,
@@ -179,6 +188,7 @@ export function buildManifestJson(
         ])
       )
     },
-    records
+    records,
+    paper_records: paperRecords
   };
 }

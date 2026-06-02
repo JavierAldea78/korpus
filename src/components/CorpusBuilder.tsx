@@ -25,6 +25,13 @@ type BuildResult = {
   files: GeneratedFileRecord[];
   error?: string | null;
   warnings: string[];
+  papersFound: number;
+  papersDeduplicated: number;
+  metadataOnlyCount: number;
+  oaMetadataCount: number;
+  closedOrUnknownCount: number;
+  requiresAuthenticationCount: number;
+  sourceErrors: string[];
 };
 
 type RunStatusResponse = {
@@ -35,6 +42,13 @@ type RunStatusResponse = {
   filesCreated: GeneratedFileRecord[];
   error?: string;
   warnings: string[];
+  papersFound: number;
+  papersDeduplicated: number;
+  metadataOnlyCount: number;
+  oaMetadataCount: number;
+  closedOrUnknownCount: number;
+  requiresAuthenticationCount: number;
+  sourceErrors: string[];
 };
 
 type BuildError = {
@@ -46,6 +60,13 @@ type BuildError = {
   driveFolderUrl?: string | null;
   files?: GeneratedFileRecord[];
   warnings?: string[];
+  papersFound?: number;
+  papersDeduplicated?: number;
+  metadataOnlyCount?: number;
+  oaMetadataCount?: number;
+  closedOrUnknownCount?: number;
+  requiresAuthenticationCount?: number;
+  sourceErrors?: string[];
 };
 
 type CorpusBuilderProps = {
@@ -110,7 +131,14 @@ export function CorpusBuilder({
             reused: false,
             files: payload.files ?? [],
             error: payload.error,
-            warnings: payload.warnings ?? []
+            warnings: payload.warnings ?? [],
+            papersFound: payload.papersFound ?? 0,
+            papersDeduplicated: payload.papersDeduplicated ?? 0,
+            metadataOnlyCount: payload.metadataOnlyCount ?? 0,
+            oaMetadataCount: payload.oaMetadataCount ?? 0,
+            closedOrUnknownCount: payload.closedOrUnknownCount ?? 0,
+            requiresAuthenticationCount: payload.requiresAuthenticationCount ?? 0,
+            sourceErrors: payload.sourceErrors ?? []
           });
         }
 
@@ -154,7 +182,14 @@ export function CorpusBuilder({
         reused: result.reused,
         files: run.filesCreated,
         error: run.error ?? null,
-        warnings: run.warnings
+        warnings: run.warnings,
+        papersFound: run.papersFound,
+        papersDeduplicated: run.papersDeduplicated,
+        metadataOnlyCount: run.metadataOnlyCount,
+        oaMetadataCount: run.oaMetadataCount,
+        closedOrUnknownCount: run.closedOrUnknownCount,
+        requiresAuthenticationCount: run.requiresAuthenticationCount,
+        sourceErrors: run.sourceErrors
       });
       setStatus(run.status === "FAILED" ? "error" : "success");
     } catch (caughtError) {
@@ -280,6 +315,18 @@ export function CorpusBuilder({
               <strong>{result.files.length}</strong>
             </div>
             <div>
+              <span>Papers found</span>
+              <strong>{result.papersFound}</strong>
+            </div>
+            <div>
+              <span>Deduplicated</span>
+              <strong>{result.papersDeduplicated}</strong>
+            </div>
+            <div>
+              <span>Metadata-only</span>
+              <strong>{result.metadataOnlyCount}</strong>
+            </div>
+            <div>
               <span>Status</span>
               <strong>{result.status}</strong>
             </div>
@@ -292,6 +339,16 @@ export function CorpusBuilder({
               <strong>Open NotebookLM and import these Drive files</strong>
             </div>
           </div>
+          {result.warnings.length > 0 || result.sourceErrors.length > 0 ? (
+            <details>
+              <summary>Source warnings</summary>
+              <ul className="warning-list">
+                {[...result.warnings, ...result.sourceErrors].map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
           <details>
             <summary>Technical details</summary>
             <pre>{JSON.stringify(result, null, 2)}</pre>

@@ -12,6 +12,7 @@ export function runQueryExpansionTests() {
   assert.equal(expanded[0], "solid state fermentation brewer's spent grain");
   assert.ok(expanded.includes("brewer's spent grain"));
   assert.ok(expanded.includes("BSG"));
+  assert.ok(expanded.includes("solid state fermentation"));
   assert.ok(expanded.includes("solid-state fermentation"));
   assert.ok(expanded.includes("filamentous fungi fermentation"));
 }
