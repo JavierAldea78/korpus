@@ -1,10 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import type { JWT } from "next-auth/jwt";
-import { getToken } from "next-auth/jwt";
 import { getCapabilities, getMissingGoogleConfig } from "@/lib/env";
-import { isAccessTokenExpired, refreshAccessToken } from "@/lib/auth";
 import { PublicApiError, logServerError, toPublicApiError } from "@/lib/errors";
+import { getAuthenticatedDriveRequest } from "@/lib/requestAuth";
 import { createInitialCorpusFiles, createManifestFilePlans } from "@/services/corpusFiles";
 import {
   createCorpusFolderStructure,
@@ -12,46 +9,45 @@ import {
   updateTextFile,
   uploadCorpusFilePlan
 } from "@/services/drive";
+import { createIdempotencyKey } from "@/services/idempotency";
 import { createGeneratedAssetRecord } from "@/services/manifest";
-import { createQuerySlug, expandQuery } from "@/services/queryExpansion";
+import { expandQuery } from "@/services/queryExpansion";
+import {
+  createPendingRun,
+  getReusableRun,
+  timestampFolderName,
+  toGeneratedFileRecord
+} from "@/services/runLifecycle";
+import { getRunStore } from "@/services/runStore";
+import type { KorpusRun } from "@/services/runTypes";
 import type { CorpusRunContext, UploadedCorpusFile } from "@/services/types";
 
 export const runtime = "nodejs";
 
 type BuildCorpusBody = {
   query?: unknown;
+  forceNew?: unknown;
 };
 
-function timestampFolderName(timestamp: string): string {
-  return timestamp.replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
-}
-
-function createRunId(timestamp: string, querySlug: string): string {
-  const compactTimestamp = timestampFolderName(timestamp);
-  const suffix = randomUUID().replace(/-/g, "").slice(0, 8);
-  return `korpus_${compactTimestamp}_${querySlug}_${suffix}`;
-}
-
-async function getAccessToken(request: NextRequest): Promise<string> {
-  const token = (await getToken({
-    req: request,
-    secret: process.env.NEXTAUTH_SECRET
-  })) as JWT | null;
-
-  if (!token) {
-    throw new PublicApiError("Not signed in. Please sign in with Google.", 401, "NOT_SIGNED_IN");
-  }
-
-  const usableToken = isAccessTokenExpired(token) ? await refreshAccessToken(token) : token;
-
-  if (usableToken.error || !usableToken.accessToken) {
-    throw new PublicApiError("OAuth token expired. Please sign in again.", 401, "OAUTH_TOKEN_EXPIRED");
-  }
-
-  return usableToken.accessToken;
+function buildRunResponse(run: KorpusRun, reused: boolean) {
+  return {
+    runId: run.runId,
+    status: run.status,
+    driveFolderId: run.driveFolderId ?? null,
+    driveFolderUrl: run.driveFolderUrl ?? null,
+    reused,
+    files: run.filesCreated,
+    error: run.error ?? null,
+    warnings: run.warnings
+  };
 }
 
 export async function POST(request: NextRequest) {
+  const store = getRunStore();
+  let activeRun: KorpusRun | null = null;
+  let uploadedFiles: UploadedCorpusFile[] = [];
+  let runCreated = false;
+
   try {
     const missingConfig = getMissingGoogleConfig();
     if (missingConfig.length > 0) {
@@ -64,43 +60,89 @@ export async function POST(request: NextRequest) {
 
     const body = (await request.json().catch(() => ({}))) as BuildCorpusBody;
     const query = typeof body.query === "string" ? body.query.trim().replace(/\s+/g, " ") : "";
+    const forceNew = body.forceNew === true;
 
     if (!query) {
       throw new PublicApiError("Query empty. Enter an R&D question or research topic.", 400, "QUERY_EMPTY");
     }
 
-    const accessToken = await getAccessToken(request);
-    const drive = createDriveClient(accessToken);
-    const timestamp = new Date().toISOString();
-    const querySlug = createQuerySlug(query);
-    const folderStructure = await createCorpusFolderStructure(
-      drive,
-      querySlug,
-      timestampFolderName(timestamp)
+    const authenticated = await getAuthenticatedDriveRequest(request);
+    const now = new Date();
+    const idempotencyKey = createIdempotencyKey(authenticated.userEmail, query, now);
+    const reusableRun = await getReusableRun(
+      store,
+      authenticated.userEmail,
+      idempotencyKey,
+      forceNew
     );
 
-    const context: CorpusRunContext = {
-      runId: createRunId(timestamp, querySlug),
+    if (reusableRun) {
+      return NextResponse.json(buildRunResponse(reusableRun, true));
+    }
+
+    activeRun = createPendingRun({
+      userEmail: authenticated.userEmail,
       query,
-      querySlug,
-      timestamp,
-      timestampFolderName: timestampFolderName(timestamp),
+      now,
+      idempotencyKey
+    });
+
+    await store.createRun(activeRun);
+    runCreated = true;
+    await store.updateRun(activeRun.runId, {
+      status: "RUNNING",
+      error: undefined
+    });
+    activeRun = (await store.getRun(activeRun.runId)) ?? activeRun;
+
+    const drive = createDriveClient(authenticated.accessToken);
+    const folderStructure = await createCorpusFolderStructure(
+      drive,
+      activeRun.querySlug,
+      timestampFolderName(activeRun.createdAt)
+    );
+
+    await store.updateRun(activeRun.runId, {
+      driveFolderId: folderStructure.run.id,
+      driveFolderUrl: folderStructure.run.url
+    });
+
+    const context: CorpusRunContext = {
+      runId: activeRun.runId,
+      query: activeRun.query,
+      querySlug: activeRun.querySlug,
+      timestamp: activeRun.createdAt,
+      timestampFolderName: timestampFolderName(activeRun.createdAt),
       expandedQueries: expandQuery(query),
       folderStructure
     };
 
     const initialPlans = createInitialCorpusFiles(context, getCapabilities());
-    const uploadedInitialFiles = await Promise.all(
-      initialPlans.map((plan) => uploadCorpusFilePlan(drive, context, plan))
-    );
+    const uploadedInitialFiles: UploadedCorpusFile[] = [];
 
-    let uploadedFiles: UploadedCorpusFile[] = [...uploadedInitialFiles];
+    for (const plan of initialPlans) {
+      const uploadedFile = await uploadCorpusFilePlan(drive, context, plan);
+      uploadedInitialFiles.push(uploadedFile);
+      uploadedFiles = [...uploadedInitialFiles];
+      await store.updateRun(activeRun.runId, {
+        filesCreated: uploadedFiles.map(toGeneratedFileRecord)
+      });
+    }
+
+    uploadedFiles = [...uploadedInitialFiles];
     let records = uploadedFiles.map((file) => createGeneratedAssetRecord(context, file));
 
     const manifestPlans = createManifestFilePlans(context, uploadedFiles, records);
-    const uploadedManifestFiles = await Promise.all(
-      manifestPlans.map((plan) => uploadCorpusFilePlan(drive, context, plan))
-    );
+    const uploadedManifestFiles: UploadedCorpusFile[] = [];
+
+    for (const plan of manifestPlans) {
+      const uploadedFile = await uploadCorpusFilePlan(drive, context, plan);
+      uploadedManifestFiles.push(uploadedFile);
+      uploadedFiles = [...uploadedInitialFiles, ...uploadedManifestFiles];
+      await store.updateRun(activeRun.runId, {
+        filesCreated: uploadedFiles.map(toGeneratedFileRecord)
+      });
+    }
 
     uploadedFiles = [...uploadedInitialFiles, ...uploadedManifestFiles];
     records = uploadedFiles.map((file) => createGeneratedAssetRecord(context, file));
@@ -118,25 +160,37 @@ export async function POST(request: NextRequest) {
       })
     );
 
-    const finalUploadedFiles = [...uploadedInitialFiles, ...updatedManifestFiles];
-
-    return NextResponse.json({
-      runId: context.runId,
-      query,
-      driveFolderId: folderStructure.run.id,
-      driveFolderUrl: folderStructure.run.url,
-      files: finalUploadedFiles.map((file) => ({
-        name: file.fileName,
-        relativePath: file.relativePath,
-        driveFileId: file.driveFileId,
-        driveUrl: file.driveUrl,
-        notebooklmReady: file.notebooklmReady
-      })),
-      status: "SUCCESS"
+    uploadedFiles = [...uploadedInitialFiles, ...updatedManifestFiles];
+    await store.updateRun(activeRun.runId, {
+      status: "SUCCESS",
+      filesCreated: uploadedFiles.map(toGeneratedFileRecord)
     });
+
+    const finalRun = (await store.getRun(activeRun.runId)) ?? activeRun;
+    return NextResponse.json(buildRunResponse(finalRun, false));
   } catch (error) {
     const publicError = toPublicApiError(error);
     logServerError("Corpus build failed", error);
+
+    if (activeRun && runCreated) {
+      await store.updateRun(activeRun.runId, {
+        status: "FAILED",
+        error: publicError.message,
+        filesCreated: uploadedFiles.map(toGeneratedFileRecord)
+      });
+
+      const failedRun = await store.getRun(activeRun.runId);
+
+      return NextResponse.json(
+        {
+          ...buildRunResponse(failedRun ?? activeRun, false),
+          code: publicError.code
+        },
+        {
+          status: publicError.statusCode
+        }
+      );
+    }
 
     return NextResponse.json(
       {

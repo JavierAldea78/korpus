@@ -4,6 +4,8 @@ export type KorpusCapabilities = {
   patentSearchEnabled: boolean;
 };
 
+export type RunStoreMode = "memory" | "firestore";
+
 export function readBooleanEnv(name: string): boolean {
   return process.env[name]?.trim().toLowerCase() === "true";
 }
@@ -14,6 +16,11 @@ export function getAppName(): string {
 
 export function getRootFolderName(): string {
   return process.env.KORPUS_ROOT_FOLDER_NAME?.trim() || "Korpus";
+}
+
+export function getRunStoreMode(): RunStoreMode {
+  const mode = process.env.KORPUS_RUN_STORE?.trim().toLowerCase();
+  return mode === "firestore" ? "firestore" : "memory";
 }
 
 export function getCapabilities(): KorpusCapabilities {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAppName, getCapabilities, getMissingGoogleConfig } from "@/lib/env";
+import { getAppName, getCapabilities, getMissingGoogleConfig, getRunStoreMode } from "@/lib/env";
 
 export const runtime = "nodejs";
 
@@ -12,6 +12,7 @@ export function GET() {
     liveSearchEnabled: capabilities.liveSearchEnabled,
     pdfDownloadEnabled: capabilities.pdfDownloadEnabled,
     patentSearchEnabled: capabilities.patentSearchEnabled,
+    runStoreMode: getRunStoreMode(),
     googleAuthConfigured: getMissingGoogleConfig().length === 0
   });
 }

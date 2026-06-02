@@ -12,6 +12,7 @@ Milestone 1 is implemented:
 - Authenticated Drive folder creation under `Korpus/<query_slug>/<timestamp>/`.
 - Upload of NotebookLM-ready generated corpus files.
 - Manifest and rights metadata for every generated corpus asset.
+- In-memory run registry with status, Drive folder tracking, errors, and same-day idempotency.
 - Disabled source connectors for OpenAlex, Crossref, Unpaywall, and patents. They never return fake results.
 
 ## Local setup
@@ -71,6 +72,7 @@ NEXTAUTH_SECRET=
 NEXTAUTH_URL=http://localhost:3000
 KORPUS_APP_NAME=Korpus
 KORPUS_ROOT_FOLDER_NAME=Korpus
+KORPUS_RUN_STORE=memory
 UNPAYWALL_EMAIL=
 OPENALEX_MAILTO=
 ENABLE_LIVE_SEARCH=false
@@ -79,6 +81,62 @@ ENABLE_PATENT_SEARCH=false
 ```
 
 OAuth tokens are kept server-side in the encrypted NextAuth session token. Access tokens are not exposed to client-side code and are not logged.
+
+## Run lifecycle
+
+Each corpus build creates a server-side run record before touching Google Drive:
+
+```text
+PENDING -> RUNNING -> SUCCESS
+```
+
+If Drive folder creation or file upload fails, the run becomes:
+
+```text
+FAILED
+```
+
+The run stores the signed-in user email, original query, query slug, idempotency key, Drive folder ID/URL when available, generated file records, warnings, and a readable error message. If Drive folder creation succeeds but a later upload fails, the partial Drive folder and any already uploaded files remain attached to the failed run record.
+
+## Idempotency
+
+Korpus creates a deterministic idempotency key from:
+
+```text
+user email + normalized query + current UTC YYYY-MM-DD date
+```
+
+If the same user submits the same normalized query again on the same UTC day, Korpus returns the existing `PENDING`, `RUNNING`, or `SUCCESS` run instead of creating another Drive folder.
+
+To intentionally create a duplicate same-day run, set `forceNew=true` in the build request body or tick `Force a new run for this query` in the UI:
+
+```json
+{
+  "query": "solid state fermentation brewer's spent grain",
+  "forceNew": true
+}
+```
+
+Failed runs are not reused. A repeated non-forced request after a failed run creates a new run.
+
+## Run store
+
+Default:
+
+```env
+KORPUS_RUN_STORE=memory
+```
+
+Memory mode is suitable for local development and demos only. It is process-local and resets when the Next.js process restarts, so it is not durable across deployments, replicas, or restarts.
+
+Future mode:
+
+```env
+KORPUS_RUN_STORE=firestore
+FIRESTORE_PROJECT_ID=
+```
+
+Firestore mode is scaffolded but intentionally not wired in this milestone. It does not run locally by default and no `gcloud` commands or billable resources are created by this repository.
 
 ## Generated Drive structure
 
@@ -140,4 +198,5 @@ Do not commit credentials or `.env.local`.
 - Unpaywall OA resolution using `UNPAYWALL_EMAIL`.
 - Legal OA PDF download only when a lawful PDF URL is available.
 - Patent record retrieval.
+- Durable Firestore run store for multi-instance deployments.
 - Cloud Tasks or Cloud Run Jobs for long-running corpus generation.

@@ -41,6 +41,18 @@ const uploadedFile: UploadedCorpusFile = {
   driveUrl: "https://drive.google.com/file/d/file123/view"
 };
 
+const uploadedManifestFile: UploadedCorpusFile = {
+  key: "manifest_csv",
+  fileName: "manifest.csv",
+  relativePath: "01_MANIFEST/manifest.csv",
+  folderKey: "manifest",
+  mimeType: "text/csv",
+  content: "manifest",
+  notebooklmReady: true,
+  driveFileId: "manifest123",
+  driveUrl: "https://drive.google.com/file/d/manifest123/view"
+};
+
 export function runManifestTests() {
   const record = createGeneratedAssetRecord(context, uploadedFile);
 
@@ -54,11 +66,19 @@ export function runManifestTests() {
   assert.match(csv, /korpus_run_id,document_type,title,identifier/);
   assert.match(csv, /requires_user_authentication,simulated,error/);
 
-  const rightsReport = createRightsReport([record]);
-  const manifest = buildManifestJson(context, [uploadedFile], [record], rightsReport);
+  const manifestRecord = createGeneratedAssetRecord(context, uploadedManifestFile);
+  const rightsReport = createRightsReport([record, manifestRecord]);
+  const manifest = buildManifestJson(
+    context,
+    [uploadedFile, uploadedManifestFile],
+    [record, manifestRecord],
+    rightsReport
+  );
 
   assert.equal(manifest.original_query, "test query");
-  assert.equal(manifest.generated_files.length, 1);
+  assert.equal(manifest.generated_files.length, 2);
+  assert.equal(manifest.generated_files.some((file) => file.file_name === "manifest.csv"), true);
+  assert.equal(manifest.records.some((manifestRecord) => manifestRecord.title === "manifest.csv"), true);
   assert.equal(manifest.source_counts.live_literature_results, 0);
   assert.equal(manifest.drive.run_folder_id, "run");
 }

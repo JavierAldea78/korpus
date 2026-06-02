@@ -5,25 +5,47 @@ import { signIn, signOut, useSession } from "next-auth/react";
 import type { KorpusCapabilities } from "@/lib/env";
 
 type BuildStatus = "idle" | "building" | "success" | "error";
+type RunStatus = "PENDING" | "RUNNING" | "SUCCESS" | "FAILED";
+
+type GeneratedFileRecord = {
+  name: string;
+  driveFileId?: string;
+  driveUrl?: string;
+  mimeType: string;
+  category: string;
+  notebooklmReady: boolean;
+};
 
 type BuildResult = {
   runId: string;
-  query: string;
-  driveFolderId: string;
-  driveFolderUrl: string;
-  status: "SUCCESS";
-  files: Array<{
-    name: string;
-    relativePath: string;
-    driveFileId: string;
-    driveUrl: string;
-    notebooklmReady: boolean;
-  }>;
+  status: RunStatus;
+  driveFolderId: string | null;
+  driveFolderUrl: string | null;
+  reused: boolean;
+  files: GeneratedFileRecord[];
+  error?: string | null;
+  warnings: string[];
+};
+
+type RunStatusResponse = {
+  runId: string;
+  status: RunStatus;
+  driveFolderId?: string;
+  driveFolderUrl?: string;
+  filesCreated: GeneratedFileRecord[];
+  error?: string;
+  warnings: string[];
 };
 
 type BuildError = {
   code?: string;
   error: string;
+  runId?: string;
+  status?: RunStatus;
+  driveFolderId?: string | null;
+  driveFolderUrl?: string | null;
+  files?: GeneratedFileRecord[];
+  warnings?: string[];
 };
 
 type CorpusBuilderProps = {
@@ -39,9 +61,11 @@ export function CorpusBuilder({
 }: CorpusBuilderProps) {
   const { data: session, status: sessionStatus } = useSession();
   const [query, setQuery] = useState("solid state fermentation brewer's spent grain");
+  const [forceNew, setForceNew] = useState(false);
   const [status, setStatus] = useState<BuildStatus>("idle");
   const [result, setResult] = useState<BuildResult | null>(null);
   const [error, setError] = useState<BuildError | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const signedIn = sessionStatus === "authenticated";
   const canSubmit = googleAuthConfigured && signedIn && status !== "building" && query.trim().length > 0;
@@ -69,18 +93,32 @@ export function CorpusBuilder({
           "content-type": "application/json"
         },
         body: JSON.stringify({
-          query
+          query,
+          forceNew
         })
       });
 
       const payload = (await response.json()) as BuildResult | BuildError;
 
       if (!response.ok) {
+        if ("runId" in payload && payload.runId) {
+          setResult({
+            runId: payload.runId,
+            status: payload.status ?? "FAILED",
+            driveFolderId: payload.driveFolderId ?? null,
+            driveFolderUrl: payload.driveFolderUrl ?? null,
+            reused: false,
+            files: payload.files ?? [],
+            error: payload.error,
+            warnings: payload.warnings ?? []
+          });
+        }
+
         throw payload;
       }
 
       setResult(payload as BuildResult);
-      setStatus("success");
+      setStatus((payload as BuildResult).status === "FAILED" ? "error" : "success");
     } catch (caughtError) {
       const parsedError = caughtError as Partial<BuildError>;
       setError({
@@ -88,6 +126,45 @@ export function CorpusBuilder({
         error: parsedError.error || "Corpus generation failed."
       });
       setStatus("error");
+    }
+  }
+
+  async function refreshStatus() {
+    if (!result?.runId) {
+      return;
+    }
+
+    setRefreshing(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/corpus/${encodeURIComponent(result.runId)}/status`);
+      const payload = (await response.json()) as RunStatusResponse | BuildError;
+
+      if (!response.ok) {
+        throw payload;
+      }
+
+      const run = payload as RunStatusResponse;
+      setResult({
+        runId: run.runId,
+        status: run.status,
+        driveFolderId: run.driveFolderId ?? null,
+        driveFolderUrl: run.driveFolderUrl ?? null,
+        reused: result.reused,
+        files: run.filesCreated,
+        error: run.error ?? null,
+        warnings: run.warnings
+      });
+      setStatus(run.status === "FAILED" ? "error" : "success");
+    } catch (caughtError) {
+      const parsedError = caughtError as Partial<BuildError>;
+      setError({
+        code: parsedError.code,
+        error: parsedError.error || "Run status refresh failed."
+      });
+    } finally {
+      setRefreshing(false);
     }
   }
 
@@ -137,6 +214,14 @@ export function CorpusBuilder({
           onChange={(event) => setQuery(event.target.value)}
           placeholder="solid state fermentation brewer's spent grain"
         />
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={forceNew}
+            onChange={(event) => setForceNew(event.target.checked)}
+          />
+          <span>Force a new run for this query</span>
+        </label>
         <button className="button primary" type="submit" disabled={!canSubmit}>
           {status === "building" ? "Generating corpus..." : "Generate corpus"}
         </button>
@@ -149,11 +234,11 @@ export function CorpusBuilder({
             ? signedIn
               ? "Ready to generate a Drive corpus."
               : "Sign in to create a corpus in your Google Drive."
-            : status === "building"
-              ? "Creating Drive folders and uploading generated corpus files."
-              : status === "success"
-                ? "Corpus generated successfully."
-                : "Corpus generation failed."}
+              : status === "building"
+                ? "Creating Drive folders and uploading generated corpus files."
+                : status === "success"
+                  ? `Run status: ${result?.status ?? "SUCCESS"}.`
+                  : `Run status: ${result?.status ?? "FAILED"}.`}
         </p>
       </div>
 
@@ -166,10 +251,29 @@ export function CorpusBuilder({
 
       {result ? (
         <div className="result-block">
-          <p className="label">Drive corpus</p>
-          <a className="folder-link" href={result.driveFolderUrl} target="_blank" rel="noreferrer">
-            Open generated Drive folder
-          </a>
+          <div className="result-heading">
+            <div>
+              <p className="label">Drive corpus</p>
+              {result.driveFolderUrl ? (
+                <a className="folder-link" href={result.driveFolderUrl} target="_blank" rel="noreferrer">
+                  Open generated Drive folder
+                </a>
+              ) : (
+                <p className="pending-link">Drive folder not available yet.</p>
+              )}
+            </div>
+            <button className="button secondary" type="button" onClick={refreshStatus} disabled={refreshing}>
+              {refreshing ? "Refreshing..." : "Refresh status"}
+            </button>
+          </div>
+          {result.reused ? (
+            <div className="notice neutral">Existing same-day run reused by idempotency.</div>
+          ) : null}
+          {result.status === "FAILED" && result.error ? (
+            <div className="notice error">
+              <strong>{result.error}</strong>
+            </div>
+          ) : null}
           <div className="result-grid">
             <div>
               <span>Generated files</span>
@@ -178,6 +282,10 @@ export function CorpusBuilder({
             <div>
               <span>Status</span>
               <strong>{result.status}</strong>
+            </div>
+            <div>
+              <span>Reused</span>
+              <strong>{result.reused ? "Yes" : "No"}</strong>
             </div>
             <div>
               <span>Next step</span>

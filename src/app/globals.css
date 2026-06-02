@@ -197,6 +197,21 @@ textarea:focus {
   box-shadow: 0 0 0 4px rgba(15, 123, 95, 0.1);
 }
 
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.checkbox-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
 .status-block,
 .result-block,
 .notice,
@@ -220,6 +235,18 @@ textarea:focus {
   color: var(--danger);
 }
 
+.notice.neutral {
+  background: #f5f7f8;
+  color: var(--muted);
+}
+
+.result-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+}
+
 .folder-link {
   display: inline-flex;
   margin-top: 8px;
@@ -230,9 +257,16 @@ textarea:focus {
   text-underline-offset: 5px;
 }
 
+.pending-link {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 17px;
+  font-weight: 700;
+}
+
 .result-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin-top: 18px;
 }
@@ -312,8 +346,13 @@ pre {
 
   .auth-actions,
   .auth-actions .button,
-  .corpus-form .button {
+  .corpus-form .button,
+  .result-heading .button {
     width: 100%;
+  }
+
+  .result-heading {
+    flex-direction: column;
   }
 
   .result-grid {
