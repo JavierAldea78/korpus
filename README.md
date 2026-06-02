@@ -50,6 +50,8 @@ npm install
 npm run dev
 ```
 
+> **Note**: Windows corporate environments may block Next/SWC native binaries; validate production build in Linux/Cloud Shell or Cloud Run.
+
 Open:
 
 ```text
