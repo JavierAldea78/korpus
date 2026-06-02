@@ -17,7 +17,8 @@ Milestone 1 is implemented:
 - Unpaywall OA resolution when `ENABLE_OA_RESOLUTION=true` and `UNPAYWALL_EMAIL` is set.
 - Legal OA PDF download when `ENABLE_PDF_DOWNLOAD=true` and `eligible_for_pdf_download=true`.
 - Metadata-only paper records in `paper_records.md`, `paper_records.csv`, `manifest.csv`, and `manifest.json`.
-- Crossref, Unpaywall, and patent connectors remain disabled or scaffolded. They never return fake results.
+- Metadata-only patent records in `patent_records.md`, `patent_records.csv`, `manifest.csv`, and `manifest.json` when `ENABLE_PATENT_SEARCH=true` and a PatentsView API key is configured.
+- Crossref remains disabled or scaffolded. Disabled connectors never return fake results.
 
 ## Local setup
 
@@ -81,6 +82,7 @@ KORPUS_ROOT_FOLDER_NAME=Korpus
 KORPUS_RUN_STORE=memory
 UNPAYWALL_EMAIL=
 OPENALEX_MAILTO=
+PATENTSVIEW_API_KEY=
 ENABLE_LIVE_SEARCH=true
 ENABLE_OA_RESOLUTION=true
 ENABLE_PDF_DOWNLOAD=true
@@ -229,6 +231,34 @@ Paper metadata rows are not treated as downloaded documents. Individual paper ro
 
 Legal OA PDFs are downloaded when available and stored in `02_PAPERS_OA/`. Closed-access papers remain metadata-only.
 
+## Patent Metadata Search
+
+KORPUS-005 adds metadata-only patent records through the official PatentsView PatentSearch API when:
+
+```env
+ENABLE_PATENT_SEARCH=true
+PATENTSVIEW_API_KEY=your_patentsview_api_key
+```
+
+When patent search is disabled, Korpus does not call patent APIs and still generates empty `04_PATENTS/patent_records.md` and `patent_records.csv` files for traceability.
+
+When patent search is enabled but `PATENTSVIEW_API_KEY` is missing, Korpus skips the external call, records a warning, and does not create simulated patent records.
+
+Patent search does:
+
+- Search PatentsView over the original query and deterministic expanded queries.
+- Normalize real patent metadata into Korpus patent records.
+- Deduplicate by patent number or identifier, then normalized title.
+- Add metadata-only patent rows to `manifest.csv` and `manifest.json`.
+- Generate NotebookLM-ready `04_PATENTS/patent_records.md`.
+
+Patent search does not:
+
+- Download patent PDFs.
+- Download patent full text.
+- Scrape Google Patents or other web pages.
+- Invent patent numbers, assignees, claims, URLs, or evidence.
+
 ## Generated Drive structure
 
 ```text
@@ -246,11 +276,13 @@ Korpus/
       02_PAPERS_OA/
       03_PAPERS_METADATA_ONLY/
       04_PATENTS/
+        patent_records.md
+        patent_records.csv
       05_BRIEFING/
         corpus_summary.md
 ```
 
-Milestone 1 intentionally does not upload PDFs or patent documents.
+Korpus does not upload patent PDFs or patent full text in KORPUS-005.
 
 ## NotebookLM import
 
@@ -289,6 +321,6 @@ Do not commit credentials or `.env.local`.
 - Crossref supplementary metadata search if needed.
 - Unpaywall OA resolution using `UNPAYWALL_EMAIL`.
 - Legal OA PDF download only when a lawful PDF URL is available.
-- Patent record retrieval.
+- Patent PDF retrieval, only if a future legal download policy is defined.
 - Durable Firestore run store for multi-instance deployments.
 - Cloud Tasks or Cloud Run Jobs for long-running corpus generation.

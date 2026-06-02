@@ -31,6 +31,9 @@ export type KorpusRun = {
   oaMetadataCount: number;
   closedOrUnknownCount: number;
   requiresAuthenticationCount: number;
+  patentsFound: number;
+  patentMetadataOnlyCount: number;
+  patentSourceWarnings: string[];
   sourceErrors: string[];
 };
 

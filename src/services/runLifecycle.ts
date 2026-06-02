@@ -64,6 +64,9 @@ export function createPendingRun(input: {
     oaMetadataCount: 0,
     closedOrUnknownCount: 0,
     requiresAuthenticationCount: 0,
+    patentsFound: 0,
+    patentMetadataOnlyCount: 0,
+    patentSourceWarnings: [],
     sourceErrors: []
   };
 }

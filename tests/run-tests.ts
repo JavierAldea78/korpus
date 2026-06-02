@@ -7,6 +7,7 @@ import { runRightsTests } from "./rights.test";
 import { runRunLifecycleTests } from "./runLifecycle.test";
 import { runUnpaywallTests } from "./unpaywall.test";
 import { runPdfDownloaderTests } from "./pdfDownloader.test";
+import { runPatentTests } from "./patents.test";
 
 const testCases = [
   ["query expansion", runQueryExpansionTests],
@@ -14,6 +15,7 @@ const testCases = [
   ["openalex normalization", runOpenAlexTests],
   ["unpaywall resolution", runUnpaywallTests],
   ["pdf download", runPdfDownloaderTests],
+  ["patent metadata", runPatentTests],
   ["paper records", runPaperRecordsTests],
   ["run lifecycle", runRunLifecycleTests],
   ["manifest generation", runManifestTests],

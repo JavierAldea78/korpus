@@ -33,6 +33,9 @@ type BuildResult = {
   oaMetadataCount: number;
   closedOrUnknownCount: number;
   requiresAuthenticationCount: number;
+  patentsFound: number;
+  patentMetadataOnlyCount: number;
+  patentSourceWarnings: string[];
   sourceErrors: string[];
 };
 
@@ -52,6 +55,9 @@ type RunStatusResponse = {
   oaMetadataCount: number;
   closedOrUnknownCount: number;
   requiresAuthenticationCount: number;
+  patentsFound: number;
+  patentMetadataOnlyCount: number;
+  patentSourceWarnings: string[];
   sourceErrors: string[];
 };
 
@@ -72,6 +78,9 @@ type BuildError = {
   oaMetadataCount?: number;
   closedOrUnknownCount?: number;
   requiresAuthenticationCount?: number;
+  patentsFound?: number;
+  patentMetadataOnlyCount?: number;
+  patentSourceWarnings?: string[];
   sourceErrors?: string[];
 };
 
@@ -146,6 +155,9 @@ export function CorpusBuilder({
             oaMetadataCount: payload.oaMetadataCount ?? 0,
             closedOrUnknownCount: payload.closedOrUnknownCount ?? 0,
             requiresAuthenticationCount: payload.requiresAuthenticationCount ?? 0,
+            patentsFound: payload.patentsFound ?? 0,
+            patentMetadataOnlyCount: payload.patentMetadataOnlyCount ?? 0,
+            patentSourceWarnings: payload.patentSourceWarnings ?? [],
             sourceErrors: payload.sourceErrors ?? []
           });
         }
@@ -199,6 +211,9 @@ export function CorpusBuilder({
         oaMetadataCount: run.oaMetadataCount,
         closedOrUnknownCount: run.closedOrUnknownCount,
         requiresAuthenticationCount: run.requiresAuthenticationCount,
+        patentsFound: run.patentsFound,
+        patentMetadataOnlyCount: run.patentMetadataOnlyCount,
+        patentSourceWarnings: run.patentSourceWarnings,
         sourceErrors: run.sourceErrors
       });
       setStatus(run.status === "FAILED" ? "error" : "success");
@@ -343,6 +358,14 @@ export function CorpusBuilder({
             <div>
               <span>Metadata-only</span>
               <strong>{result.metadataOnlyCount}</strong>
+            </div>
+            <div>
+              <span>Patents found</span>
+              <strong>{result.patentsFound}</strong>
+            </div>
+            <div>
+              <span>Patent metadata-only</span>
+              <strong>{result.patentMetadataOnlyCount}</strong>
             </div>
             <div>
               <span>Status</span>

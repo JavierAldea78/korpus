@@ -1,4 +1,4 @@
-import type { NormalizedPaperRecord, SourceSearchResult } from "./sources/types";
+import type { NormalizedPaperRecord, NormalizedPatentRecord, PatentSourceResult, SourceSearchResult } from "./sources/types";
 import type { UnpaywallBatchResult } from "./sources/unpaywall";
 import type { PdfBatchDownloadResult } from "./pdfDownloader";
 
@@ -27,6 +27,18 @@ export type PaperSearchSummary = {
   sourceErrors: string[];
   sourceWarnings: string[];
   failedDownloads: PdfBatchDownloadResult["failedRecords"];
+};
+
+export type PatentSearchSummary = {
+  patentSearchEnabled: boolean;
+  patentSourceStatus: PatentSourceResult["status"];
+  patentRecordsFoundCount: number;
+  patentMetadataOnlyCount: number;
+  patentErrorsCount: number;
+  patentSourceWarnings: string[];
+  patentSourceErrors: string[];
+  patentRawCount: number;
+  topAssignees: string[];
 };
 
 export function createPaperSearchSummary(input: {
@@ -76,5 +88,26 @@ export function createPaperSearchSummary(input: {
       ...(input.unpaywallResult?.warnings ?? [])
     ],
     failedDownloads: input.pdfResult?.failedRecords ?? []
+  };
+}
+
+export function createPatentSearchSummary(input: {
+  patentSearchEnabled: boolean;
+  patentResult: PatentSourceResult;
+  dedupedRecords: NormalizedPatentRecord[];
+  topAssignees: string[];
+}): PatentSearchSummary {
+  return {
+    patentSearchEnabled: input.patentSearchEnabled,
+    patentSourceStatus: input.patentResult.status,
+    patentRecordsFoundCount: input.patentResult.records.length,
+    patentMetadataOnlyCount: input.dedupedRecords.filter(
+      (record) => record.download_status === "metadata_only"
+    ).length,
+    patentErrorsCount: input.patentResult.errors.length,
+    patentSourceWarnings: input.patentResult.warnings,
+    patentSourceErrors: input.patentResult.errors,
+    patentRawCount: input.patentResult.rawCount ?? input.patentResult.records.length,
+    topAssignees: input.topAssignees
   };
 }

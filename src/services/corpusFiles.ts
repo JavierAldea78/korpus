@@ -7,9 +7,10 @@ import {
   renderPaperRecordsCsv,
   renderPaperRecordsMarkdown
 } from "./paperRecords";
+import { renderPatentRecordsCsv, renderPatentRecordsMarkdown } from "./patentRecords";
 import { createRightsReport } from "./rights";
-import type { PaperSearchSummary } from "./sourceSummary";
-import type { NormalizedPaperRecord } from "./sources/types";
+import type { PaperSearchSummary, PatentSearchSummary } from "./sourceSummary";
+import type { NormalizedPaperRecord, NormalizedPatentRecord } from "./sources/types";
 
 function cleanInlineText(value: string): string {
   return value.replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim();
@@ -19,10 +20,18 @@ function mdJson(value: unknown): string {
   return JSON.stringify(value, null, 2);
 }
 
-function createReadme(context: CorpusRunContext, summary?: PaperSearchSummary): string {
+function createReadme(
+  context: CorpusRunContext,
+  summary?: PaperSearchSummary,
+  patentSummary?: PatentSearchSummary
+): string {
   const query = cleanInlineText(context.query);
-  const sourceWarning = summary?.sourceWarnings.length
-    ? `\n## Source warnings\n\n${summary.sourceWarnings.map((warning) => `- ${warning}`).join("\n")}\n`
+  const warnings = [
+    ...(summary?.sourceWarnings ?? []),
+    ...(patentSummary?.patentSourceWarnings ?? [])
+  ];
+  const sourceWarning = warnings.length
+    ? `\n## Source warnings\n\n${warnings.map((warning) => `- ${warning}`).join("\n")}\n`
     : "";
 
   return `# Korpus corpus: ${query}
@@ -39,11 +48,11 @@ This folder contains a NotebookLM-ready corpus scaffold for the R&D question abo
 
 ## Rights warning
 
-KORPUS-003 may include live paper metadata records and Unpaywall OA resolution, but no PDF, full text, patent document, closed-access file, paywall bypass, or institutional authentication automation was executed. Source records keep rights metadata in the manifest. Closed-access documents should remain metadata-only unless you have explicit rights to upload them.
+Korpus may include live paper metadata, Unpaywall OA resolution, legal OA PDF downloads when enabled, and patent metadata records when enabled. Patent PDFs, closed-access files, paywall bypass, and institutional authentication automation are not executed. Source records keep rights metadata in the manifest. Closed-access documents should remain metadata-only unless you have explicit rights to upload them.
 
 ## Use in NotebookLM
 
-Open NotebookLM, create a new notebook, add sources from Google Drive, and select the generated Markdown, CSV, and JSON files in this Drive folder. Start with README_corpus.md, paper_records.md, corpus_summary.md, manifest.csv, rights_report.json, and suggested_questions.md.
+Open NotebookLM, create a new notebook, add sources from Google Drive, and select the generated Markdown, CSV, and JSON files in this Drive folder. Start with README_corpus.md, paper_records.md, patent_records.md, corpus_summary.md, manifest.csv, rights_report.json, and suggested_questions.md.
 ${sourceWarning}
 `;
 }
@@ -63,11 +72,12 @@ Corpus query: ${query}
 6. Suggested source groups:
    - Orientation: README_corpus.md and corpus_summary.md
    - Paper metadata: paper_records.md
+   - Patent metadata: patent_records.md
    - Traceability: manifest.csv, manifest.json, and rights_report.json
    - Research planning: suggested_questions.md
 7. Review NotebookLM source limits before adding future PDFs or large source sets.
 8. Do not upload closed-access documents unless you have rights to use them in NotebookLM.
-9. PDFs are not downloaded in this milestone.
+9. Patent PDFs are not downloaded in this milestone.
 
 Korpus does not integrate directly with NotebookLM. Import is a manual Google Drive selection step.
 `;
@@ -99,11 +109,12 @@ ${questions.map((question, index) => `${index + 1}. ${question}`).join("\n")}
 function createCorpusSummary(
   context: CorpusRunContext,
   capabilities: KorpusCapabilities,
-  summary?: PaperSearchSummary
+  summary?: PaperSearchSummary,
+  patentSummary?: PatentSearchSummary
 ): string {
   const liveSearchNote = capabilities.liveSearchEnabled
     ? "Live paper metadata search was enabled. PDF download is not enabled in this milestone."
-    : "No live literature/patent search was executed.";
+    : "No live literature search was executed.";
 
   const oaResolutionNote = capabilities.oaResolutionEnabled
     ? "Unpaywall OA resolution was enabled. Legal PDF candidates were identified but not downloaded."
@@ -141,6 +152,15 @@ function createCorpusSummary(
   const sourceErrors = summary?.sourceErrors.length
     ? `\n## Source errors\n\n${summary.sourceErrors.map((error) => `- ${error}`).join("\n")}\n`
     : "";
+  const patentWarnings = patentSummary?.patentSourceWarnings.length
+    ? `\n## Patent source warnings\n\n${patentSummary.patentSourceWarnings.map((warning) => `- ${warning}`).join("\n")}\n`
+    : "";
+  const patentErrors = patentSummary?.patentSourceErrors.length
+    ? `\n## Patent source errors\n\n${patentSummary.patentSourceErrors.map((error) => `- ${error}`).join("\n")}\n`
+    : "";
+  const topPatentAssignees = patentSummary?.topAssignees.length
+    ? patentSummary.topAssignees.map((assignee) => `- ${assignee}`).join("\n")
+    : "- No patent assignees available.";
 
   return `# Corpus summary
 
@@ -158,18 +178,32 @@ ${expandedQueries}
 
 ${counts}
 
-Generated support files include a README, NotebookLM import instructions, suggested questions, paper metadata records when enabled, manifest files, a rights report, and this summary.
+## Patent metadata
+
+- Patent search enabled: ${patentSummary?.patentSearchEnabled ? "yes" : "no"}
+- Patent source status: ${patentSummary?.patentSourceStatus ?? "DISABLED"}
+- Patents found: ${patentSummary?.patentRecordsFoundCount ?? 0}
+- Patent metadata-only records: ${patentSummary?.patentMetadataOnlyCount ?? 0}
+- Patent source errors: ${patentSummary?.patentErrorsCount ?? 0}
+
+Top assignees:
+
+${topPatentAssignees}
+
+Patent PDFs are not downloaded in this milestone.
+
+Generated support files include a README, NotebookLM import instructions, suggested questions, paper metadata records when enabled, patent metadata records when enabled, manifest files, a rights report, and this summary.
 
 ## What is missing
 
-This milestone (KORPUS-004) adds legal OA PDF downloads but does not include full text downloads (beyond PDFs), patents, closed-access documents, or institutional authentication automation. Closed-access documents remain metadata-only.
+This milestone adds patent metadata records but does not include patent PDFs, patent full text downloads, scraped patent pages, closed-access documents, or institutional authentication automation. Closed-access documents remain metadata-only.
 
 ## How to proceed
 
 Open NotebookLM and import the generated Drive files manually.
 
 **NotebookLM recommendation:**
-Import downloaded PDFs from \`02_PAPERS_OA/\` plus \`paper_records.md\`, \`corpus_summary.md\`, and \`manifest.csv\`.
+Import downloaded PDFs from \`02_PAPERS_OA/\` plus \`paper_records.md\`, \`patent_records.md\`, \`corpus_summary.md\`, and \`manifest.csv\`.
 
 ${liveSearchNote}
 ${oaResolutionNote}
@@ -181,7 +215,8 @@ ${oaResolutionNote}
 3. Which organisms, substrates, process conditions, and outcomes recur across the paper metadata?
 4. Which claims need a primary paper review before supporting an R&D decision?
 5. Which records should be prioritized for legal OA PDF resolution in the next milestone?
-${warnings}${sourceErrors}
+6. Which patent assignees, CPC codes, and invention titles appear most relevant to ${cleanInlineText(context.query)}?
+${warnings}${sourceErrors}${patentWarnings}${patentErrors}
 `;
 }
 
@@ -189,7 +224,9 @@ export function createInitialCorpusFiles(
   context: CorpusRunContext,
   capabilities: KorpusCapabilities,
   paperRecords: NormalizedPaperRecord[] = [],
-  paperSearchSummary?: PaperSearchSummary
+  paperSearchSummary?: PaperSearchSummary,
+  patentRecords: NormalizedPatentRecord[] = [],
+  patentSearchSummary?: PatentSearchSummary
 ): CorpusFilePlan[] {
   return [
     {
@@ -198,7 +235,7 @@ export function createInitialCorpusFiles(
       relativePath: "00_README/README_corpus.md",
       folderKey: "readme",
       mimeType: "text/markdown",
-      content: createReadme(context, paperSearchSummary),
+      content: createReadme(context, paperSearchSummary, patentSearchSummary),
       notebooklmReady: true
     },
     {
@@ -238,6 +275,24 @@ export function createInitialCorpusFiles(
       notebooklmReady: false
     },
     {
+      key: "patent_records_md",
+      fileName: "patent_records.md",
+      relativePath: "04_PATENTS/patent_records.md",
+      folderKey: "patents",
+      mimeType: "text/markdown",
+      content: renderPatentRecordsMarkdown(patentRecords),
+      notebooklmReady: true
+    },
+    {
+      key: "patent_records_csv",
+      fileName: "patent_records.csv",
+      relativePath: "04_PATENTS/patent_records.csv",
+      folderKey: "patents",
+      mimeType: "text/csv",
+      content: renderPatentRecordsCsv(patentRecords),
+      notebooklmReady: false
+    },
+    {
       key: "failed_downloads_csv",
       fileName: "failed_downloads.csv",
       relativePath: "01_MANIFEST/failed_downloads.csv",
@@ -252,7 +307,7 @@ export function createInitialCorpusFiles(
       relativePath: "05_BRIEFING/corpus_summary.md",
       folderKey: "briefing",
       mimeType: "text/markdown",
-      content: createCorpusSummary(context, capabilities, paperSearchSummary),
+      content: createCorpusSummary(context, capabilities, paperSearchSummary, patentSearchSummary),
       notebooklmReady: true
     }
   ];
@@ -263,9 +318,11 @@ export function createManifestFilePlans(
   uploadedFiles: UploadedCorpusFile[],
   records: ManifestRecord[],
   paperRecords: NormalizedPaperRecord[] = [],
-  paperSearchSummary?: PaperSearchSummary
+  paperSearchSummary?: PaperSearchSummary,
+  patentRecords: NormalizedPatentRecord[] = [],
+  patentSearchSummary?: PatentSearchSummary
 ): CorpusFilePlan[] {
-  const rightsReport = createRightsReport(records, paperSearchSummary);
+  const rightsReport = createRightsReport(records, paperSearchSummary, patentSearchSummary);
   const manifestCsv = buildManifestCsv(records);
   const manifestJson = buildManifestJson(
     context,
@@ -273,7 +330,9 @@ export function createManifestFilePlans(
     records,
     rightsReport,
     paperRecords,
-    paperSearchSummary ?? null
+    paperSearchSummary ?? null,
+    patentRecords,
+    patentSearchSummary ?? null
   );
 
   return [

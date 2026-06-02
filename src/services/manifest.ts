@@ -1,7 +1,7 @@
 import type { CorpusRunContext, UploadedCorpusFile } from "./types";
 import type { RightsReport } from "./rights";
-import type { PaperSearchSummary } from "./sourceSummary";
-import type { NormalizedPaperRecord } from "./sources/types";
+import type { PaperSearchSummary, PatentSearchSummary } from "./sourceSummary";
+import type { NormalizedPaperRecord, NormalizedPatentRecord } from "./sources/types";
 
 export type ManifestRecord = {
   korpus_run_id: string;
@@ -137,6 +137,7 @@ export type ManifestJson = {
   };
   rights_summary: RightsReport;
   paper_search: PaperSearchSummary | null;
+  patent_search: PatentSearchSummary | null;
   errors: string[];
   drive: {
     root_folder_id: string;
@@ -149,6 +150,7 @@ export type ManifestJson = {
   };
   records: ManifestRecord[];
   paper_records: NormalizedPaperRecord[];
+  patent_records: NormalizedPatentRecord[];
 };
 
 export function buildManifestJson(
@@ -157,7 +159,9 @@ export function buildManifestJson(
   records: ManifestRecord[],
   rightsReport: RightsReport,
   paperRecords: NormalizedPaperRecord[] = [],
-  paperSearchSummary: PaperSearchSummary | null = null
+  paperSearchSummary: PaperSearchSummary | null = null,
+  patentRecords: NormalizedPatentRecord[] = [],
+  patentSearchSummary: PatentSearchSummary | null = null
 ): ManifestJson {
   const metadataOnlyRecords = records.filter((record) => record.download_status === "metadata_only");
 
@@ -182,11 +186,15 @@ export function buildManifestJson(
       live_literature_results: paperRecords.length,
       open_access_pdfs: 0,
       metadata_only_records: metadataOnlyRecords.length,
-      patents: 0
+      patents: patentRecords.length
     },
     rights_summary: rightsReport,
     paper_search: paperSearchSummary,
-    errors: paperSearchSummary?.sourceErrors ?? [],
+    patent_search: patentSearchSummary,
+    errors: [
+      ...(paperSearchSummary?.sourceErrors ?? []),
+      ...(patentSearchSummary?.patentSourceErrors ?? [])
+    ],
     drive: {
       root_folder_id: context.folderStructure.root.id,
       root_folder_url: context.folderStructure.root.url,
@@ -205,6 +213,7 @@ export function buildManifestJson(
       )
     },
     records,
-    paper_records: paperRecords
+    paper_records: paperRecords,
+    patent_records: patentRecords
   };
 }

@@ -13,6 +13,7 @@ import {
 import { createIdempotencyKey } from "@/services/idempotency";
 import { createGeneratedAssetRecord } from "@/services/manifest";
 import { createPaperManifestRecord, dedupePaperRecords } from "@/services/paperRecords";
+import { createPatentManifestRecord, dedupePatentRecords, summarizeTopPatentAssignees } from "@/services/patentRecords";
 import { expandQuery } from "@/services/queryExpansion";
 import {
   createPendingRun,
@@ -22,9 +23,10 @@ import {
 } from "@/services/runLifecycle";
 import { getRunStore } from "@/services/runStore";
 import type { KorpusRun } from "@/services/runTypes";
-import { createPaperSearchSummary } from "@/services/sourceSummary";
+import { createPaperSearchSummary, createPatentSearchSummary } from "@/services/sourceSummary";
 import { searchCrossrefPapers } from "@/services/sources/crossref";
 import { searchOpenAlexPapers } from "@/services/sources/openalex";
+import { searchPatentMetadata } from "@/services/sources/patentsview";
 import { resolveUnpaywallForPapers } from "@/services/sources/unpaywall";
 import { downloadEligiblePdfs } from "@/services/pdfDownloader";
 import type { SourceSearchResult } from "@/services/sources/types";
@@ -55,6 +57,9 @@ function buildRunResponse(run: KorpusRun, reused: boolean) {
     oaMetadataCount: run.oaMetadataCount,
     closedOrUnknownCount: run.closedOrUnknownCount,
     requiresAuthenticationCount: run.requiresAuthenticationCount,
+    patentsFound: run.patentsFound,
+    patentMetadataOnlyCount: run.patentMetadataOnlyCount,
+    patentSourceWarnings: run.patentSourceWarnings,
     sourceErrors: run.sourceErrors
   };
 }
@@ -154,6 +159,13 @@ export async function POST(request: NextRequest) {
     });
     const crossrefResult = await searchCrossrefPapers().catch(disabledCrossrefResult);
     const paperRecords = dedupePaperRecords([...openalexResult.records, ...crossrefResult.records]);
+    const patentResult = await searchPatentMetadata({
+      query: activeRun.query,
+      expandedQueries: context.expandedQueries,
+      limit: 50,
+      enabled: capabilities.patentSearchEnabled
+    });
+    const patentRecords = dedupePatentRecords(patentResult.records);
     
     const unpaywallResult = await resolveUnpaywallForPapers({
       papers: paperRecords,
@@ -199,9 +211,17 @@ export async function POST(request: NextRequest) {
       pdfResult,
       dedupedRecords: paperRecords
     });
+    const patentSearchSummary = createPatentSearchSummary({
+      patentSearchEnabled: capabilities.patentSearchEnabled,
+      patentResult,
+      dedupedRecords: patentRecords,
+      topAssignees: summarizeTopPatentAssignees(patentRecords)
+    });
     const sourceWarnings = [
       ...paperSearchSummary.sourceWarnings,
-      ...paperSearchSummary.sourceErrors.map((error) => `Source error: ${error}`)
+      ...patentSearchSummary.patentSourceWarnings,
+      ...paperSearchSummary.sourceErrors.map((error) => `Source error: ${error}`),
+      ...patentSearchSummary.patentSourceErrors.map((error) => `Patent source error: ${error}`)
     ];
 
     await store.updateRun(activeRun.runId, {
@@ -214,14 +234,19 @@ export async function POST(request: NextRequest) {
       oaMetadataCount: paperSearchSummary.oaMetadataCount,
       closedOrUnknownCount: paperSearchSummary.closedOrUnknownMetadataCount,
       requiresAuthenticationCount: paperSearchSummary.requiresAuthenticationCount,
-      sourceErrors: paperSearchSummary.sourceErrors
+      patentsFound: patentSearchSummary.patentRecordsFoundCount,
+      patentMetadataOnlyCount: patentSearchSummary.patentMetadataOnlyCount,
+      patentSourceWarnings: patentSearchSummary.patentSourceWarnings,
+      sourceErrors: [...paperSearchSummary.sourceErrors, ...patentSearchSummary.patentSourceErrors]
     });
 
     const initialPlans = createInitialCorpusFiles(
       context,
       capabilities,
       paperRecords,
-      paperSearchSummary
+      paperSearchSummary,
+      patentRecords,
+      patentSearchSummary
     );
     const uploadedInitialFiles: UploadedCorpusFile[] = [];
 
@@ -237,7 +262,8 @@ export async function POST(request: NextRequest) {
     uploadedFiles = [...uploadedInitialFiles];
     let records = [
       ...uploadedFiles.map((file) => createGeneratedAssetRecord(context, file)),
-      ...paperRecords.map((paper) => createPaperManifestRecord(context.runId, paper))
+      ...paperRecords.map((paper) => createPaperManifestRecord(context.runId, paper)),
+      ...patentRecords.map((patent) => createPatentManifestRecord(context.runId, patent))
     ];
 
     const manifestPlans = createManifestFilePlans(
@@ -245,7 +271,9 @@ export async function POST(request: NextRequest) {
       uploadedFiles,
       records,
       paperRecords,
-      paperSearchSummary
+      paperSearchSummary,
+      patentRecords,
+      patentSearchSummary
     );
     const uploadedManifestFiles: UploadedCorpusFile[] = [];
 
@@ -261,7 +289,8 @@ export async function POST(request: NextRequest) {
     uploadedFiles = [...uploadedInitialFiles, ...uploadedManifestFiles];
     records = [
       ...uploadedFiles.map((file) => createGeneratedAssetRecord(context, file)),
-      ...paperRecords.map((paper) => createPaperManifestRecord(context.runId, paper))
+      ...paperRecords.map((paper) => createPaperManifestRecord(context.runId, paper)),
+      ...patentRecords.map((patent) => createPatentManifestRecord(context.runId, patent))
     ];
 
     const finalManifestPlans = createManifestFilePlans(
@@ -269,7 +298,9 @@ export async function POST(request: NextRequest) {
       uploadedFiles,
       records,
       paperRecords,
-      paperSearchSummary
+      paperSearchSummary,
+      patentRecords,
+      patentSearchSummary
     );
     const finalManifestByKey = new Map(finalManifestPlans.map((plan) => [plan.key, plan]));
     const updatedManifestFiles = await Promise.all(

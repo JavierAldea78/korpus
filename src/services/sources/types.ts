@@ -1,4 +1,6 @@
-export type SourceName = "openalex" | "crossref";
+export type PaperSourceName = "openalex" | "crossref";
+export type PatentSourceName = "patentsview" | "uspto";
+export type SourceName = PaperSourceName | PatentSourceName;
 
 export type SourceSearchStatus = "SUCCESS" | "PARTIAL" | "FAILED" | "DISABLED";
 
@@ -11,7 +13,7 @@ export type NormalizedPaperRecord = {
   authors_or_inventors: string;
   assignee: null;
   year: number | null;
-  source: SourceName;
+  source: PaperSourceName;
   source_url: string;
   doi_url: string | null;
   abstract: string | null;
@@ -41,9 +43,41 @@ export type NormalizedPaperRecord = {
 };
 
 export type SourceSearchResult = {
-  source: SourceName;
+  source: PaperSourceName;
   status: SourceSearchStatus;
   records: NormalizedPaperRecord[];
+  errors: string[];
+  warnings: string[];
+  rawCount?: number;
+};
+
+export type NormalizedPatentRecord = {
+  document_type: "patent";
+  title: string;
+  identifier: string;
+  patent_number: string | null;
+  inventors: string;
+  authors_or_inventors: string;
+  assignee: string | null;
+  year: number | null;
+  publication_date: string | null;
+  source: PatentSourceName;
+  source_url: string;
+  abstract: string | null;
+  claims_excerpt: string | null;
+  jurisdictions: string | null;
+  cpc_codes: string | null;
+  download_status: "metadata_only";
+  rights_status: "public_patent_metadata";
+  notebooklm_ready: boolean;
+  simulated: false;
+  error: string | null;
+};
+
+export type PatentSourceResult = {
+  source: PatentSourceName;
+  status: SourceSearchStatus;
+  records: NormalizedPatentRecord[];
   errors: string[];
   warnings: string[];
   rawCount?: number;
