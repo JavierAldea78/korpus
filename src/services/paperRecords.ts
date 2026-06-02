@@ -81,7 +81,13 @@ export function createPaperManifestRecord(
     notebooklm_ready: paper.notebooklm_ready,
     requires_user_authentication: paper.requires_user_authentication,
     simulated: paper.simulated,
-    error: paper.error ?? ""
+    error: paper.error ?? "",
+    unpaywall_is_oa: paper.unpaywall_is_oa,
+    unpaywall_oa_status: paper.unpaywall_oa_status,
+    unpaywall_best_pdf_url: paper.unpaywall_best_pdf_url,
+    unpaywall_host_type: paper.unpaywall_host_type,
+    unpaywall_license: paper.unpaywall_license,
+    eligible_for_pdf_download: paper.eligible_for_pdf_download
   };
 }
 
@@ -120,10 +126,13 @@ PDFs were not downloaded by Korpus in this milestone.
 - Authors: ${record.authors_or_inventors || "unknown"}
 - ${identifiers.join("\n- ") || "Identifier: unavailable"}
 - Source URL: ${record.source_url}
-- OA status: ${record.oa_status ?? "unknown"}
-- Rights status: ${record.rights_status}
+- OpenAlex OA status: ${record.oa_status ?? "unknown"}
+- Unpaywall OA status: ${record.unpaywall_oa_status ?? "not resolved"}
+- Legal PDF candidate: ${yesNo(!!record.unpaywall_best_pdf_url)}
+- Eligible for future PDF download: ${yesNo(!!record.eligible_for_pdf_download)}
 - Requires user authentication: ${yesNo(record.requires_user_authentication)}
-- Note: metadata-only record; PDF not downloaded by Korpus in this milestone
+${record.unpaywall_best_pdf_url ? `- Legal PDF URL (metadata only): ${record.unpaywall_best_pdf_url}\n` : ""}
+- Note: PDF was not downloaded in this milestone.
 
 ${record.abstract ? `### Abstract\n\n${record.abstract}\n` : "Abstract: unavailable\n"}`;
   });
@@ -155,7 +164,13 @@ export function renderPaperRecordsCsv(records: NormalizedPaperRecord[]): string 
     "requires_user_authentication",
     "notebooklm_ready",
     "simulated",
-    "error"
+    "error",
+    "unpaywall_is_oa",
+    "unpaywall_oa_status",
+    "unpaywall_best_pdf_url",
+    "unpaywall_host_type",
+    "unpaywall_license",
+    "eligible_for_pdf_download"
   ];
 
   const header = columns.join(",");

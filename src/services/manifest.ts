@@ -23,6 +23,12 @@ export type ManifestRecord = {
   requires_user_authentication: boolean;
   simulated: boolean;
   error: string;
+  unpaywall_is_oa?: boolean;
+  unpaywall_oa_status?: string;
+  unpaywall_best_pdf_url?: string;
+  unpaywall_host_type?: string;
+  unpaywall_license?: string;
+  eligible_for_pdf_download?: boolean;
 };
 
 export const manifestColumns: Array<keyof ManifestRecord> = [
@@ -44,7 +50,13 @@ export const manifestColumns: Array<keyof ManifestRecord> = [
   "notebooklm_ready",
   "requires_user_authentication",
   "simulated",
-  "error"
+  "error",
+  "unpaywall_is_oa",
+  "unpaywall_oa_status",
+  "unpaywall_best_pdf_url",
+  "unpaywall_host_type",
+  "unpaywall_license",
+  "eligible_for_pdf_download"
 ];
 
 function escapeCsvValue(value: unknown): string {

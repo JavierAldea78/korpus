@@ -7,15 +7,22 @@ export const RIGHTS_POLICY =
 export type RightsReport = {
   policy_used: string;
   live_search_enabled: boolean;
+  oa_resolution_enabled: boolean;
   pdf_download_enabled: boolean;
   openalex_status: string;
   crossref_status?: string;
+  unpaywall_status?: string;
   downloaded_count: number;
   metadata_only_count: number;
   oa_metadata_count: number;
   closed_or_unknown_metadata_count: number;
   closed_access_count: number;
   requires_authentication_count: number;
+  unpaywall_records_checked: number;
+  unpaywall_oa_confirmed_count: number;
+  eligible_for_pdf_download_count: number;
+  skipped_no_doi_count: number;
+  unpaywall_errors_count: number;
   failed_count: number;
   failed_source_count: number;
   generated_asset_count: number;
@@ -42,15 +49,22 @@ export function createRightsReport(
   return {
     policy_used: RIGHTS_POLICY,
     live_search_enabled: paperSearchSummary?.liveSearchEnabled ?? false,
+    oa_resolution_enabled: paperSearchSummary?.oaResolutionEnabled ?? false,
     pdf_download_enabled: paperSearchSummary?.pdfDownloadEnabled ?? false,
     openalex_status: paperSearchSummary?.openalexStatus ?? "DISABLED",
     crossref_status: paperSearchSummary?.crossrefStatus,
+    unpaywall_status: paperSearchSummary?.unpaywallStatus,
     downloaded_count: records.filter((record) => record.download_status === "downloaded").length,
     metadata_only_count: metadataOnlyCount,
     oa_metadata_count: oaMetadataCount,
     closed_or_unknown_metadata_count: closedOrUnknownCount,
     closed_access_count: closedOrUnknownCount,
     requires_authentication_count: records.filter((record) => record.requires_user_authentication).length,
+    unpaywall_records_checked: paperSearchSummary?.unpaywallRecordsChecked ?? 0,
+    unpaywall_oa_confirmed_count: paperSearchSummary?.unpaywallOaConfirmedCount ?? 0,
+    eligible_for_pdf_download_count: paperSearchSummary?.unpaywallEligibleForDownloadCount ?? 0,
+    skipped_no_doi_count: paperSearchSummary?.skippedNoDoiCount ?? 0,
+    unpaywall_errors_count: paperSearchSummary?.unpaywallErrorsCount ?? 0,
     failed_count: records.filter((record) => record.download_status === "failed").length,
     failed_source_count: sourceErrors.length,
     generated_asset_count: records.filter((record) => record.source === "korpus_generated").length,
@@ -60,7 +74,7 @@ export function createRightsReport(
       "Every generated asset and metadata record is marked as simulated=false because no fake sources or fake evidence are created."
     ],
     policy_notes: [
-      "KORPUS-002 performs paper metadata search only.",
+      "KORPUS-003 performs Unpaywall OA resolution for DOI paper records.",
       "Open-access metadata does not imply a PDF was downloaded.",
       "Closed or unknown-access records remain metadata-only and may require user authentication outside Korpus."
     ],

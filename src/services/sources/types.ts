@@ -24,6 +24,14 @@ export type NormalizedPaperRecord = {
   notebooklm_ready: boolean;
   simulated: false;
   error: string | null;
+
+  // Unpaywall resolution fields
+  unpaywall_is_oa?: boolean;
+  unpaywall_oa_status?: string;
+  unpaywall_best_pdf_url?: string;
+  unpaywall_host_type?: string;
+  unpaywall_license?: string;
+  eligible_for_pdf_download?: boolean;
 };
 
 export type SourceSearchResult = {

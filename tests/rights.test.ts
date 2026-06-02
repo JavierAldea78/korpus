@@ -49,4 +49,33 @@ export function runRightsTests() {
   assert.equal(report.metadata_only_count, 0);
   assert.equal(report.closed_access_count, 0);
   assert.equal(report.generated_asset_count, 1);
+
+  // Test with Unpaywall summary
+  const reportWithSummary = createRightsReport([record], {
+    liveSearchEnabled: true,
+    oaResolutionEnabled: true,
+    pdfDownloadEnabled: false,
+    openalexStatus: "SUCCESS",
+    unpaywallStatus: "SUCCESS",
+    openalexRawCount: 1,
+    crossrefRawCount: 0,
+    unpaywallRecordsChecked: 1,
+    unpaywallOaConfirmedCount: 1,
+    unpaywallEligibleForDownloadCount: 1,
+    papersFound: 1,
+    papersDeduplicated: 1,
+    metadataOnlyCount: 1,
+    oaMetadataCount: 1,
+    closedOrUnknownMetadataCount: 0,
+    requiresAuthenticationCount: 0,
+    skippedNoDoiCount: 0,
+    unpaywallErrorsCount: 0,
+    sourceErrors: [],
+    sourceWarnings: []
+  });
+
+  assert.equal(reportWithSummary.oa_resolution_enabled, true);
+  assert.equal(reportWithSummary.unpaywall_status, "SUCCESS");
+  assert.equal(reportWithSummary.unpaywall_records_checked, 1);
+  assert.equal(reportWithSummary.eligible_for_pdf_download_count, 1);
 }

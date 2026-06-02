@@ -14,6 +14,7 @@ Milestone 1 is implemented:
 - Manifest and rights metadata for every generated corpus asset.
 - In-memory run registry with status, Drive folder tracking, errors, and same-day idempotency.
 - Live OpenAlex paper metadata search when `ENABLE_LIVE_SEARCH=true`.
+- Unpaywall OA resolution when `ENABLE_OA_RESOLUTION=true` and `UNPAYWALL_EMAIL` is set.
 - Metadata-only paper records in `paper_records.md`, `paper_records.csv`, `manifest.csv`, and `manifest.json`.
 - Crossref, Unpaywall, and patent connectors remain disabled or scaffolded. They never return fake results.
 
@@ -80,6 +81,7 @@ KORPUS_RUN_STORE=memory
 UNPAYWALL_EMAIL=
 OPENALEX_MAILTO=
 ENABLE_LIVE_SEARCH=true
+ENABLE_OA_RESOLUTION=true
 ENABLE_PDF_DOWNLOAD=false
 ENABLE_PATENT_SEARCH=false
 ```
@@ -171,11 +173,37 @@ Live search does not:
 
 If `ENABLE_LIVE_SEARCH=false`, Korpus does not call external source APIs and the corpus summary states that live search was disabled.
 
+## Unpaywall OA Resolution
+
+KORPUS-003 adds Unpaywall OA resolution for DOI paper records when:
+
+```env
+ENABLE_OA_RESOLUTION=true
+UNPAYWALL_EMAIL=you@example.com
+```
+
+`UNPAYWALL_EMAIL` is required by the Unpaywall API. If it is missing, OA resolution is disabled with a warning.
+
+OA resolution does:
+
+- Resolve OA status for each deduplicated paper record with a DOI.
+- Identify legal PDF candidates based on Unpaywall's `best_oa_location`.
+- Update manifest and rights report with OA resolution metadata.
+- Record eligibility for future legal PDF download.
+
+OA resolution does not:
+
+- Download PDFs (reserved for KORPUS-004).
+- Bypass paywalls.
+- Automate institutional login.
+
+If `ENABLE_OA_RESOLUTION=false`, Unpaywall is not queried.
+
 ## Metadata-Only Records
 
 Paper metadata rows are not treated as downloaded documents. Individual paper rows normally have blank Drive file IDs because they live inside `paper_records.md` and the manifest, not as standalone PDFs. Use `paper_records.md`, `corpus_summary.md`, and `manifest.csv` as NotebookLM sources for this milestone.
 
-PDF download is intentionally deferred to KORPUS-003, where legal OA resolution can be added without mixing metadata records with document files.
+PDF download is intentionally deferred to KORPUS-004, where legal OA resolution results from KORPUS-003 can be used without mixing metadata records with document files.
 
 ## Generated Drive structure
 

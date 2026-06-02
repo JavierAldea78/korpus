@@ -1,5 +1,6 @@
 export type KorpusCapabilities = {
   liveSearchEnabled: boolean;
+  oaResolutionEnabled: boolean;
   pdfDownloadEnabled: boolean;
   patentSearchEnabled: boolean;
 };
@@ -26,6 +27,7 @@ export function getRunStoreMode(): RunStoreMode {
 export function getCapabilities(): KorpusCapabilities {
   return {
     liveSearchEnabled: readBooleanEnv("ENABLE_LIVE_SEARCH"),
+    oaResolutionEnabled: readBooleanEnv("ENABLE_OA_RESOLUTION"),
     pdfDownloadEnabled: readBooleanEnv("ENABLE_PDF_DOWNLOAD"),
     patentSearchEnabled: readBooleanEnv("ENABLE_PATENT_SEARCH")
   };

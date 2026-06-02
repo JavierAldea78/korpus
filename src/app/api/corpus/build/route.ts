@@ -24,6 +24,7 @@ import type { KorpusRun } from "@/services/runTypes";
 import { createPaperSearchSummary } from "@/services/sourceSummary";
 import { searchCrossrefPapers } from "@/services/sources/crossref";
 import { searchOpenAlexPapers } from "@/services/sources/openalex";
+import { resolveUnpaywallForPapers } from "@/services/sources/unpaywall";
 import type { SourceSearchResult } from "@/services/sources/types";
 import type { CorpusRunContext, UploadedCorpusFile } from "@/services/types";
 
@@ -149,11 +150,20 @@ export async function POST(request: NextRequest) {
     });
     const crossrefResult = await searchCrossrefPapers().catch(disabledCrossrefResult);
     const paperRecords = dedupePaperRecords([...openalexResult.records, ...crossrefResult.records]);
+    
+    const unpaywallResult = await resolveUnpaywallForPapers({
+      papers: paperRecords,
+      email: process.env.UNPAYWALL_EMAIL?.trim(),
+      enabled: capabilities.oaResolutionEnabled
+    });
+
     const paperSearchSummary = createPaperSearchSummary({
       liveSearchEnabled: capabilities.liveSearchEnabled,
+      oaResolutionEnabled: capabilities.oaResolutionEnabled,
       pdfDownloadEnabled: capabilities.pdfDownloadEnabled,
       openalexResult,
       crossrefResult,
+      unpaywallResult,
       dedupedRecords: paperRecords
     });
     const sourceWarnings = [

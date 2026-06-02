@@ -39,7 +39,7 @@ This folder contains a NotebookLM-ready corpus scaffold for the R&D question abo
 
 ## Rights warning
 
-KORPUS-002 may include live paper metadata records, but no PDF, full text, patent document, closed-access file, paywall bypass, or institutional authentication automation was executed. Source records keep rights metadata in the manifest. Closed-access documents should remain metadata-only unless you have explicit rights to upload them.
+KORPUS-003 may include live paper metadata records and Unpaywall OA resolution, but no PDF, full text, patent document, closed-access file, paywall bypass, or institutional authentication automation was executed. Source records keep rights metadata in the manifest. Closed-access documents should remain metadata-only unless you have explicit rights to upload them.
 
 ## Use in NotebookLM
 
@@ -104,22 +104,33 @@ function createCorpusSummary(
   const liveSearchNote = capabilities.liveSearchEnabled
     ? "Live paper metadata search was enabled. PDF download is not enabled in this milestone."
     : "No live literature/patent search was executed.";
+
+  const oaResolutionNote = capabilities.oaResolutionEnabled
+    ? "Unpaywall OA resolution was enabled. Legal PDF candidates were identified but not downloaded."
+    : "Unpaywall OA resolution was disabled.";
+
   const expandedQueries = context.expandedQueries.map((query) => `- ${query}`).join("\n");
   const counts = summary
     ? `- OpenAlex records found: ${summary.openalexRawCount}
 - Crossref records found: ${summary.crossrefRawCount}
 - Deduplicated paper records: ${summary.papersDeduplicated}
+- Unpaywall records checked: ${summary.unpaywallRecordsChecked}
+- Unpaywall OA confirmed: ${summary.unpaywallOaConfirmedCount}
+- Legal PDF candidates: ${summary.unpaywallEligibleForDownloadCount}
+- Records requiring user authentication: ${summary.requiresAuthenticationCount}
 - Metadata-only records: ${summary.metadataOnlyCount}
 - OA metadata records: ${summary.oaMetadataCount}
-- Closed/unknown metadata records: ${summary.closedOrUnknownMetadataCount}
-- Records requiring user authentication: ${summary.requiresAuthenticationCount}`
+- Closed/unknown metadata records: ${summary.closedOrUnknownMetadataCount}`
     : `- OpenAlex records found: 0
 - Crossref records found: 0
 - Deduplicated paper records: 0
+- Unpaywall records checked: 0
+- Unpaywall OA confirmed: 0
+- Legal PDF candidates: 0
+- Records requiring user authentication: 0
 - Metadata-only records: 0
 - OA metadata records: 0
-- Closed/unknown metadata records: 0
-- Records requiring user authentication: 0`;
+- Closed/unknown metadata records: 0`;
   const warnings = summary?.sourceWarnings.length
     ? `\n## Source warnings\n\n${summary.sourceWarnings.map((warning) => `- ${warning}`).join("\n")}\n`
     : "";
@@ -139,7 +150,7 @@ ${cleanInlineText(context.query)}
 
 ${expandedQueries}
 
-## Search counts
+## Search and OA Resolution counts
 
 ${counts}
 
@@ -147,13 +158,14 @@ Generated support files include a README, NotebookLM import instructions, sugges
 
 ## What is missing
 
-This milestone does not include PDF downloads, full text downloads, patents, closed-access documents, or source evidence beyond metadata records returned by supported source APIs. Crossref, Unpaywall, and patent connectors must not be treated as source data in this milestone.
+This milestone (KORPUS-003) adds OA resolution but does not include PDF downloads, full text downloads, patents, closed-access documents, or source evidence beyond metadata records returned by supported source APIs. No PDFs were downloaded.
 
 ## How to proceed
 
 Open NotebookLM and import the generated Drive files manually. When future source search is enabled, review the manifest and rights report before importing any new documents.
 
 ${liveSearchNote}
+${oaResolutionNote}
 
 ## Suggested NotebookLM questions
 

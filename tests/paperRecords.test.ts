@@ -59,6 +59,7 @@ export function runPaperRecordsTests() {
   assert.equal(manifestRecord.drive_file_id, "");
 
   const markdown = renderPaperRecordsMarkdown([paper({})]);
-  assert.match(markdown, /metadata-only record; PDF not downloaded by Korpus in this milestone/);
+  assert.match(markdown, /Note: PDF was not downloaded in this milestone/);
   assert.match(markdown, /Solid-state fermentation of brewer's spent grain/);
+  assert.match(markdown, /Unpaywall OA status: not resolved/);
 }
