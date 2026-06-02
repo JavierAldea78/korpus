@@ -1,0 +1,26 @@
+{
+  "name": "korpus",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Korpus turns an R&D question into a legally traceable NotebookLM-ready corpus.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc -p tsconfig.test.json && node .test-dist/tests/run-tests.js"
+  },
+  "dependencies": {
+    "googleapis": "^144.0.0",
+    "next": "^14.2.0",
+    "next-auth": "^4.24.7",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.21",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "typescript": "^5.8.3"
+  }
+}

@@ -1,0 +1,143 @@
+# Korpus
+
+Korpus turns an R&D question into a legally traceable NotebookLM-ready corpus.
+
+This is a standalone Next.js app. It is not ORBITA, does not use Streamlit, and does not claim a direct NotebookLM integration. Korpus creates a Google Drive folder structure and uploads generated Markdown, CSV, and JSON files that the user can manually import into NotebookLM.
+
+## Current milestone
+
+Milestone 1 is implemented:
+
+- Google sign-in with `openid`, `email`, `profile`, and `https://www.googleapis.com/auth/drive.file`.
+- Authenticated Drive folder creation under `Korpus/<query_slug>/<timestamp>/`.
+- Upload of NotebookLM-ready generated corpus files.
+- Manifest and rights metadata for every generated corpus asset.
+- Disabled source connectors for OpenAlex, Crossref, Unpaywall, and patents. They never return fake results.
+
+## Local setup
+
+1. Create Google OAuth credentials in Google Cloud Console.
+2. Configure the OAuth consent screen.
+3. Add this development redirect URI:
+
+```text
+http://localhost:3000/api/auth/callback/google
+```
+
+4. Enable the Google Drive API for the OAuth project.
+5. Create `.env.local` from `.env.example`.
+6. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `NEXTAUTH_SECRET`, and `NEXTAUTH_URL`.
+
+Generate a local secret:
+
+```bash
+openssl rand -base64 32
+```
+
+On Windows PowerShell, this also works:
+
+```powershell
+[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
+```
+
+Install and run:
+
+```bash
+npm install
+npm run dev
+```
+
+Open:
+
+```text
+http://localhost:3000
+```
+
+## Scripts
+
+```bash
+npm run dev
+npm run build
+npm run typecheck
+npm run test
+```
+
+## Environment variables
+
+```env
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+NEXTAUTH_SECRET=
+NEXTAUTH_URL=http://localhost:3000
+KORPUS_APP_NAME=Korpus
+KORPUS_ROOT_FOLDER_NAME=Korpus
+UNPAYWALL_EMAIL=
+OPENALEX_MAILTO=
+ENABLE_LIVE_SEARCH=false
+ENABLE_PDF_DOWNLOAD=false
+ENABLE_PATENT_SEARCH=false
+```
+
+OAuth tokens are kept server-side in the encrypted NextAuth session token. Access tokens are not exposed to client-side code and are not logged.
+
+## Generated Drive structure
+
+```text
+Korpus/
+  <query_slug>/
+    <timestamp>/
+      00_README/
+        README_corpus.md
+        notebooklm_import_instructions.md
+        suggested_questions.md
+      01_MANIFEST/
+        manifest.csv
+        manifest.json
+        rights_report.json
+      02_PAPERS_OA/
+      03_PAPERS_METADATA_ONLY/
+      04_PATENTS/
+      05_BRIEFING/
+        corpus_summary.md
+```
+
+Milestone 1 intentionally does not upload PDFs or patent documents.
+
+## NotebookLM import
+
+After generating a corpus:
+
+1. Open the Drive folder link returned by Korpus.
+2. Open NotebookLM.
+3. Create a new notebook.
+4. Choose Add source.
+5. Choose Google Drive.
+6. Select the generated corpus files from the Korpus Drive folder.
+
+Only upload documents you have rights to use. Korpus does not bypass paywalls and does not download closed-access PDFs.
+
+## Cloud Run preparation
+
+This repository includes a Dockerfile but does not execute deployment commands.
+
+Deployment outline:
+
+```bash
+docker build -t korpus .
+```
+
+Deploy to Cloud Run using your normal Google Cloud release process, set environment variables from `cloudrun.env.example`, and store secrets in Secret Manager. After deployment, add this redirect URI to the OAuth client:
+
+```text
+https://YOUR-CLOUD-RUN-URL/api/auth/callback/google
+```
+
+Do not commit credentials or `.env.local`.
+
+## Future milestones
+
+- OpenAlex/Crossref metadata search and manifest population.
+- Unpaywall OA resolution using `UNPAYWALL_EMAIL`.
+- Legal OA PDF download only when a lawful PDF URL is available.
+- Patent record retrieval.
+- Cloud Tasks or Cloud Run Jobs for long-running corpus generation.
