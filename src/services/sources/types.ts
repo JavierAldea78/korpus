@@ -1,8 +1,8 @@
-export type PaperSourceName = "openalex" | "crossref";
+export type PaperSourceName = "openalex" | "crossref" | "semantic_scholar";
 export type PatentSourceName = "patentsview" | "uspto";
 export type SourceName = PaperSourceName | PatentSourceName;
 
-export type SourceSearchStatus = "SUCCESS" | "PARTIAL" | "FAILED" | "DISABLED";
+export type SourceSearchStatus = "SUCCESS" | "PARTIAL" | "FAILED" | "DISABLED" | "DISABLED_WITH_WARNING";
 
 export type NormalizedPaperRecord = {
   document_type: "paper";
@@ -10,6 +10,7 @@ export type NormalizedPaperRecord = {
   identifier: string | null;
   doi: string | null;
   openalex_id: string | null;
+  semantic_scholar_id?: string | null;
   authors_or_inventors: string;
   assignee: null;
   year: number | null;
@@ -17,6 +18,11 @@ export type NormalizedPaperRecord = {
   source_url: string;
   doi_url: string | null;
   abstract: string | null;
+  semantic_scholar_url?: string | null;
+  citation_count?: number | null;
+  influential_citation_count?: number | null;
+  venue?: string | null;
+  fields_of_study?: string | null;
   oa_status: string | null;
   is_oa: boolean | null;
   pdf_url: string | null;

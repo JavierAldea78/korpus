@@ -10,6 +10,7 @@ export function GET() {
     status: "ok",
     app: getAppName(),
     liveSearchEnabled: capabilities.liveSearchEnabled,
+    semanticScholarEnabled: capabilities.semanticScholarEnabled,
     pdfDownloadEnabled: capabilities.pdfDownloadEnabled,
     patentSearchEnabled: capabilities.patentSearchEnabled,
     runStoreMode: getRunStoreMode(),

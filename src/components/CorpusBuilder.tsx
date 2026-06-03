@@ -27,6 +27,9 @@ type BuildResult = {
   warnings: string[];
   papersFound: number;
   papersDeduplicated: number;
+  semanticScholarStatus: string;
+  semanticScholarRecordsFound: number;
+  semanticScholarRecordsMerged: number;
   pdfDownloadedCount: number;
   pdfFailedCount: number;
   metadataOnlyCount: number;
@@ -49,6 +52,9 @@ type RunStatusResponse = {
   warnings: string[];
   papersFound: number;
   papersDeduplicated: number;
+  semanticScholarStatus: string;
+  semanticScholarRecordsFound: number;
+  semanticScholarRecordsMerged: number;
   pdfDownloadedCount: number;
   pdfFailedCount: number;
   metadataOnlyCount: number;
@@ -72,6 +78,9 @@ type BuildError = {
   warnings?: string[];
   papersFound?: number;
   papersDeduplicated?: number;
+  semanticScholarStatus?: string;
+  semanticScholarRecordsFound?: number;
+  semanticScholarRecordsMerged?: number;
   pdfDownloadedCount?: number;
   pdfFailedCount?: number;
   metadataOnlyCount?: number;
@@ -109,6 +118,7 @@ export function CorpusBuilder({
   const capabilityText = useMemo(() => {
     const states = [
       `Live search: ${capabilities.liveSearchEnabled ? "on" : "off"}`,
+      `Semantic Scholar: ${capabilities.semanticScholarEnabled ? "on" : "off"}`,
       `PDF download: ${capabilities.pdfDownloadEnabled ? "on" : "off"}`,
       `Patent search: ${capabilities.patentSearchEnabled ? "on" : "off"}`
     ];
@@ -149,6 +159,9 @@ export function CorpusBuilder({
             warnings: payload.warnings ?? [],
             papersFound: payload.papersFound ?? 0,
             papersDeduplicated: payload.papersDeduplicated ?? 0,
+            semanticScholarStatus: payload.semanticScholarStatus ?? "DISABLED",
+            semanticScholarRecordsFound: payload.semanticScholarRecordsFound ?? 0,
+            semanticScholarRecordsMerged: payload.semanticScholarRecordsMerged ?? 0,
             pdfDownloadedCount: payload.pdfDownloadedCount ?? 0,
             pdfFailedCount: payload.pdfFailedCount ?? 0,
             metadataOnlyCount: payload.metadataOnlyCount ?? 0,
@@ -205,6 +218,9 @@ export function CorpusBuilder({
         warnings: run.warnings,
         papersFound: run.papersFound,
         papersDeduplicated: run.papersDeduplicated,
+        semanticScholarStatus: run.semanticScholarStatus,
+        semanticScholarRecordsFound: run.semanticScholarRecordsFound,
+        semanticScholarRecordsMerged: run.semanticScholarRecordsMerged,
         pdfDownloadedCount: run.pdfDownloadedCount,
         pdfFailedCount: run.pdfFailedCount,
         metadataOnlyCount: run.metadataOnlyCount,
@@ -346,6 +362,18 @@ export function CorpusBuilder({
             <div>
               <span>Deduplicated</span>
               <strong>{result.papersDeduplicated}</strong>
+            </div>
+            <div>
+              <span>Semantic Scholar</span>
+              <strong>{result.semanticScholarStatus}</strong>
+            </div>
+            <div>
+              <span>Semantic found</span>
+              <strong>{result.semanticScholarRecordsFound}</strong>
+            </div>
+            <div>
+              <span>Semantic merged</span>
+              <strong>{result.semanticScholarRecordsMerged}</strong>
             </div>
             <div>
               <span>OA PDFs downloaded</span>

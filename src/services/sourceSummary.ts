@@ -1,6 +1,8 @@
 import type { NormalizedPaperRecord, NormalizedPatentRecord, PatentSourceResult, SourceSearchResult } from "./sources/types";
 import type { UnpaywallBatchResult } from "./sources/unpaywall";
 import type { PdfBatchDownloadResult } from "./pdfDownloader";
+import type { SemanticScholarSourceResult } from "./sources/semanticScholar";
+import { SEMANTIC_SCHOLAR_RATE_LIMIT_POLICY } from "./sources/semanticScholar";
 
 export type PaperSearchSummary = {
   liveSearchEnabled: boolean;
@@ -8,6 +10,12 @@ export type PaperSearchSummary = {
   pdfDownloadEnabled: boolean;
   openalexStatus: SourceSearchResult["status"];
   crossrefStatus?: SourceSearchResult["status"];
+  semanticScholarEnabled: boolean;
+  semanticScholarStatus: SourceSearchResult["status"];
+  semanticScholarRecordsFound: number;
+  semanticScholarRecordsMerged: number;
+  semanticScholarErrorsCount: number;
+  semanticScholarRateLimitPolicy: string;
   unpaywallStatus?: UnpaywallBatchResult["status"];
   openalexRawCount: number;
   crossrefRawCount: number;
@@ -47,6 +55,9 @@ export function createPaperSearchSummary(input: {
   pdfDownloadEnabled: boolean;
   openalexResult: SourceSearchResult;
   crossrefResult?: SourceSearchResult;
+  semanticScholarResult?: SemanticScholarSourceResult;
+  semanticScholarEnabled?: boolean;
+  semanticScholarRecordsMerged?: number;
   unpaywallResult?: UnpaywallBatchResult;
   pdfResult?: PdfBatchDownloadResult;
   dedupedRecords: NormalizedPaperRecord[];
@@ -59,6 +70,12 @@ export function createPaperSearchSummary(input: {
     pdfDownloadEnabled: input.pdfDownloadEnabled,
     openalexStatus: input.openalexResult.status,
     crossrefStatus: input.crossrefResult?.status,
+    semanticScholarEnabled: input.semanticScholarEnabled ?? false,
+    semanticScholarStatus: input.semanticScholarResult?.status ?? "DISABLED",
+    semanticScholarRecordsFound: input.semanticScholarResult?.records.length ?? 0,
+    semanticScholarRecordsMerged: input.semanticScholarRecordsMerged ?? 0,
+    semanticScholarErrorsCount: input.semanticScholarResult?.errors.length ?? 0,
+    semanticScholarRateLimitPolicy: SEMANTIC_SCHOLAR_RATE_LIMIT_POLICY,
     unpaywallStatus: input.unpaywallResult?.status,
     openalexRawCount: input.openalexResult.rawCount ?? input.openalexResult.records.length,
     crossrefRawCount: input.crossrefResult?.rawCount ?? input.crossrefResult?.records.length ?? 0,
@@ -67,7 +84,10 @@ export function createPaperSearchSummary(input: {
     unpaywallEligibleForDownloadCount: input.unpaywallResult?.eligibleForDownloadCount ?? 0,
     pdfDownloadedCount: input.pdfResult?.downloadedCount ?? 0,
     pdfFailedCount: input.pdfResult?.failedCount ?? 0,
-    papersFound: input.openalexResult.records.length + (input.crossrefResult?.records.length ?? 0),
+    papersFound:
+      input.openalexResult.records.length +
+      (input.crossrefResult?.records.length ?? 0) +
+      (input.semanticScholarResult?.records.length ?? 0),
     papersDeduplicated: records.length,
     metadataOnlyCount: records.filter((record) => record.download_status === "metadata_only").length,
     oaMetadataCount: records.filter((record) => record.rights_status === "open_access_metadata").length,
@@ -80,11 +100,13 @@ export function createPaperSearchSummary(input: {
     sourceErrors: [
       ...input.openalexResult.errors,
       ...(input.crossrefResult?.errors ?? []),
+      ...(input.semanticScholarResult?.errors ?? []),
       ...(input.unpaywallResult?.errors ?? [])
     ],
     sourceWarnings: [
       ...input.openalexResult.warnings,
       ...(input.crossrefResult?.warnings ?? []),
+      ...(input.semanticScholarResult?.warnings ?? []),
       ...(input.unpaywallResult?.warnings ?? [])
     ],
     failedDownloads: input.pdfResult?.failedRecords ?? []

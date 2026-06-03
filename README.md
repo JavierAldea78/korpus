@@ -14,6 +14,7 @@ Milestone 1 is implemented:
 - Manifest and rights metadata for every generated corpus asset.
 - In-memory run registry with status, Drive folder tracking, errors, and same-day idempotency.
 - Live OpenAlex paper metadata search when `ENABLE_LIVE_SEARCH=true`.
+- Semantic Scholar paper metadata enrichment when `ENABLE_SEMANTIC_SCHOLAR=true` and `SEMANTIC_SCHOLAR_API_KEY` is configured.
 - Unpaywall OA resolution when `ENABLE_OA_RESOLUTION=true` and `UNPAYWALL_EMAIL` is set.
 - Legal OA PDF download when `ENABLE_PDF_DOWNLOAD=true` and `eligible_for_pdf_download=true`.
 - Metadata-only paper records in `paper_records.md`, `paper_records.csv`, `manifest.csv`, and `manifest.json`.
@@ -83,7 +84,9 @@ KORPUS_RUN_STORE=memory
 UNPAYWALL_EMAIL=
 OPENALEX_MAILTO=
 PATENTSVIEW_API_KEY=
+SEMANTIC_SCHOLAR_API_KEY=
 ENABLE_LIVE_SEARCH=true
+ENABLE_SEMANTIC_SCHOLAR=false
 ENABLE_OA_RESOLUTION=true
 ENABLE_PDF_DOWNLOAD=true
 ENABLE_PATENT_SEARCH=false
@@ -175,6 +178,33 @@ Live search does not:
 - Invent papers, DOIs, URLs, or evidence.
 
 If `ENABLE_LIVE_SEARCH=false`, Korpus does not call external source APIs and the corpus summary states that live search was disabled.
+
+## Semantic Scholar Metadata Enrichment
+
+KORPUS-006 adds optional metadata-only enrichment through the official Semantic Scholar Academic Graph API when:
+
+```env
+ENABLE_SEMANTIC_SCHOLAR=true
+SEMANTIC_SCHOLAR_API_KEY=your_semantic_scholar_api_key
+```
+
+Semantic Scholar calls are globally throttled in-process to one request every 1200ms, with no parallel Semantic Scholar requests. If Semantic Scholar returns a rate-limit response, Korpus records the source error and continues corpus generation without aggressive retries.
+
+Semantic Scholar enrichment does:
+
+- Search Semantic Scholar over the original query and deterministic expanded queries.
+- Normalize paper metadata including Semantic Scholar ID, URL, venue, fields of study, citation counts, and influential citation counts.
+- Deduplicate and merge against existing OpenAlex paper records by DOI, normalized title, and Semantic Scholar paper ID.
+- Add Semantic Scholar metadata fields to `manifest.csv`, `manifest.json`, and `paper_records.md`.
+
+Semantic Scholar enrichment does not:
+
+- Download PDFs.
+- Bypass paywalls.
+- Use institutional authentication.
+- Invent papers, DOIs, URLs, citation counts, or evidence.
+
+If `ENABLE_SEMANTIC_SCHOLAR=false`, Semantic Scholar is not queried. If it is enabled but `SEMANTIC_SCHOLAR_API_KEY` is missing, Korpus records a warning and continues without Semantic Scholar data.
 
 ## Unpaywall OA Resolution
 

@@ -27,6 +27,7 @@ import { createPaperSearchSummary, createPatentSearchSummary } from "@/services/
 import { searchCrossrefPapers } from "@/services/sources/crossref";
 import { searchOpenAlexPapers } from "@/services/sources/openalex";
 import { searchPatentMetadata } from "@/services/sources/patentsview";
+import { searchSemanticScholarPapers } from "@/services/sources/semanticScholar";
 import { resolveUnpaywallForPapers } from "@/services/sources/unpaywall";
 import { downloadEligiblePdfs } from "@/services/pdfDownloader";
 import type { SourceSearchResult } from "@/services/sources/types";
@@ -51,6 +52,9 @@ function buildRunResponse(run: KorpusRun, reused: boolean) {
     warnings: run.warnings,
     papersFound: run.papersFound,
     papersDeduplicated: run.papersDeduplicated,
+    semanticScholarStatus: run.semanticScholarStatus,
+    semanticScholarRecordsFound: run.semanticScholarRecordsFound,
+    semanticScholarRecordsMerged: run.semanticScholarRecordsMerged,
     pdfDownloadedCount: run.pdfDownloadedCount,
     pdfFailedCount: run.pdfFailedCount,
     metadataOnlyCount: run.metadataOnlyCount,
@@ -158,7 +162,20 @@ export async function POST(request: NextRequest) {
       mailto: process.env.OPENALEX_MAILTO?.trim() || undefined
     });
     const crossrefResult = await searchCrossrefPapers().catch(disabledCrossrefResult);
-    const paperRecords = dedupePaperRecords([...openalexResult.records, ...crossrefResult.records]);
+    const basePaperRecords = dedupePaperRecords([...openalexResult.records, ...crossrefResult.records]);
+    const semanticScholarResult = await searchSemanticScholarPapers({
+      query: activeRun.query,
+      expandedQueries: context.expandedQueries,
+      limit: 50,
+      apiKey: process.env.SEMANTIC_SCHOLAR_API_KEY?.trim() || undefined,
+      enabled: capabilities.semanticScholarEnabled
+    });
+    const paperRecords = dedupePaperRecords([...basePaperRecords, ...semanticScholarResult.records]);
+    const semanticScholarNewRecords = Math.max(0, paperRecords.length - basePaperRecords.length);
+    const semanticScholarRecordsMerged = Math.max(
+      0,
+      semanticScholarResult.records.length - semanticScholarNewRecords
+    );
     const patentResult = await searchPatentMetadata({
       query: activeRun.query,
       expandedQueries: context.expandedQueries,
@@ -207,6 +224,9 @@ export async function POST(request: NextRequest) {
       pdfDownloadEnabled: capabilities.pdfDownloadEnabled,
       openalexResult,
       crossrefResult,
+      semanticScholarResult,
+      semanticScholarEnabled: capabilities.semanticScholarEnabled,
+      semanticScholarRecordsMerged,
       unpaywallResult,
       pdfResult,
       dedupedRecords: paperRecords
@@ -228,6 +248,9 @@ export async function POST(request: NextRequest) {
       warnings: sourceWarnings,
       papersFound: paperSearchSummary.papersFound,
       papersDeduplicated: paperSearchSummary.papersDeduplicated,
+      semanticScholarStatus: paperSearchSummary.semanticScholarStatus,
+      semanticScholarRecordsFound: paperSearchSummary.semanticScholarRecordsFound,
+      semanticScholarRecordsMerged: paperSearchSummary.semanticScholarRecordsMerged,
       pdfDownloadedCount: paperSearchSummary.pdfDownloadedCount,
       pdfFailedCount: paperSearchSummary.pdfFailedCount,
       metadataOnlyCount: paperSearchSummary.metadataOnlyCount,

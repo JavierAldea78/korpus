@@ -124,6 +124,8 @@ function createCorpusSummary(
   const counts = summary
     ? `- OpenAlex records found: ${summary.openalexRawCount}
 - Crossref records found: ${summary.crossrefRawCount}
+- Semantic Scholar records found: ${summary.semanticScholarRecordsFound}
+- Semantic Scholar records merged: ${summary.semanticScholarRecordsMerged}
 - Deduplicated paper records: ${summary.papersDeduplicated}
 - Unpaywall records checked: ${summary.unpaywallRecordsChecked}
 - Unpaywall OA confirmed: ${summary.unpaywallOaConfirmedCount}
@@ -136,6 +138,8 @@ function createCorpusSummary(
 - Closed/unknown metadata records: ${summary.closedOrUnknownMetadataCount}`
     : `- OpenAlex records found: 0
 - Crossref records found: 0
+- Semantic Scholar records found: 0
+- Semantic Scholar records merged: 0
 - Deduplicated paper records: 0
 - Unpaywall records checked: 0
 - Unpaywall OA confirmed: 0
@@ -177,6 +181,17 @@ ${expandedQueries}
 ## Search, OA Resolution, and PDF Download counts
 
 ${counts}
+
+## Semantic Scholar metadata
+
+- Semantic Scholar enabled: ${summary?.semanticScholarEnabled ? "yes" : "no"}
+- Semantic Scholar status: ${summary?.semanticScholarStatus ?? "DISABLED"}
+- Semantic Scholar records found: ${summary?.semanticScholarRecordsFound ?? 0}
+- Semantic Scholar records merged: ${summary?.semanticScholarRecordsMerged ?? 0}
+- Semantic Scholar source errors: ${summary?.semanticScholarErrorsCount ?? 0}
+- Semantic Scholar rate limit policy: ${summary?.semanticScholarRateLimitPolicy ?? "1 request every 1200ms, no parallel requests"}
+
+Semantic Scholar was used for metadata only. No PDFs were downloaded from Semantic Scholar in this milestone.
 
 ## Patent metadata
 

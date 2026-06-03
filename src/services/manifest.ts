@@ -31,6 +31,12 @@ export type ManifestRecord = {
   eligible_for_pdf_download?: boolean;
   pdf_downloaded_at?: string;
   pdf_source_url?: string;
+  semantic_scholar_id?: string | null;
+  semantic_scholar_url?: string | null;
+  citation_count?: number | null;
+  influential_citation_count?: number | null;
+  venue?: string | null;
+  fields_of_study?: string | null;
 };
 
 export const manifestColumns: Array<keyof ManifestRecord> = [
@@ -60,7 +66,13 @@ export const manifestColumns: Array<keyof ManifestRecord> = [
   "unpaywall_license",
   "eligible_for_pdf_download",
   "pdf_downloaded_at",
-  "pdf_source_url"
+  "pdf_source_url",
+  "semantic_scholar_id",
+  "semantic_scholar_url",
+  "citation_count",
+  "influential_citation_count",
+  "venue",
+  "fields_of_study"
 ];
 
 function escapeCsvValue(value: unknown): string {

@@ -11,6 +11,12 @@ export type RightsReport = {
   pdf_download_enabled: boolean;
   openalex_status: string;
   crossref_status?: string;
+  semantic_scholar_enabled: boolean;
+  semantic_scholar_status: string;
+  semantic_scholar_records_found: number;
+  semantic_scholar_records_merged: number;
+  semantic_scholar_errors_count: number;
+  semantic_scholar_rate_limit_policy: string;
   unpaywall_status?: string;
   patent_search_enabled: boolean;
   patent_source_status: string;
@@ -64,6 +70,13 @@ export function createRightsReport(
     pdf_download_enabled: paperSearchSummary?.pdfDownloadEnabled ?? false,
     openalex_status: paperSearchSummary?.openalexStatus ?? "DISABLED",
     crossref_status: paperSearchSummary?.crossrefStatus,
+    semantic_scholar_enabled: paperSearchSummary?.semanticScholarEnabled ?? false,
+    semantic_scholar_status: paperSearchSummary?.semanticScholarStatus ?? "DISABLED",
+    semantic_scholar_records_found: paperSearchSummary?.semanticScholarRecordsFound ?? 0,
+    semantic_scholar_records_merged: paperSearchSummary?.semanticScholarRecordsMerged ?? 0,
+    semantic_scholar_errors_count: paperSearchSummary?.semanticScholarErrorsCount ?? 0,
+    semantic_scholar_rate_limit_policy:
+      paperSearchSummary?.semanticScholarRateLimitPolicy ?? "1 request every 1200ms, no parallel requests",
     unpaywall_status: paperSearchSummary?.unpaywallStatus,
     patent_search_enabled: patentSearchSummary?.patentSearchEnabled ?? false,
     patent_source_status: patentSearchSummary?.patentSourceStatus ?? "DISABLED",
@@ -91,12 +104,14 @@ export function createRightsReport(
     generated_asset_count: records.filter((record) => record.source === "korpus_generated").length,
     notes: [
       "No closed-access PDFs were downloaded.",
+      "Semantic Scholar is used as metadata-only enrichment and does not trigger PDF downloads.",
       "Patent metadata records are metadata-only. Patent PDFs are not downloaded in this milestone.",
       "PDFs were downloaded only when Unpaywall metadata indicated an OA PDF candidate. Closed/unknown records remained metadata-only.",
       "Every generated asset and metadata record is marked as simulated=false because no fake sources or fake evidence are created."
     ],
     policy_notes: [
       "KORPUS-004 performs legal OA PDF download for eligible records.",
+      "KORPUS-006 adds Semantic Scholar metadata enrichment only and enforces a 1 request every 1200ms sequential policy.",
       "KORPUS-005 adds patent metadata records only and does not download patent PDFs.",
       "Open-access metadata does not imply a PDF was downloaded.",
       "Closed or unknown-access records remain metadata-only and may require user authentication outside Korpus."

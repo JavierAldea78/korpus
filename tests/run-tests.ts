@@ -8,6 +8,7 @@ import { runRunLifecycleTests } from "./runLifecycle.test";
 import { runUnpaywallTests } from "./unpaywall.test";
 import { runPdfDownloaderTests } from "./pdfDownloader.test";
 import { runPatentTests } from "./patents.test";
+import { runSemanticScholarTests } from "./semanticScholar.test";
 
 const testCases = [
   ["query expansion", runQueryExpansionTests],
@@ -15,6 +16,7 @@ const testCases = [
   ["openalex normalization", runOpenAlexTests],
   ["unpaywall resolution", runUnpaywallTests],
   ["pdf download", runPdfDownloaderTests],
+  ["semantic scholar metadata", runSemanticScholarTests],
   ["patent metadata", runPatentTests],
   ["paper records", runPaperRecordsTests],
   ["run lifecycle", runRunLifecycleTests],

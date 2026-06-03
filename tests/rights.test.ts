@@ -56,6 +56,12 @@ export function runRightsTests() {
     oaResolutionEnabled: true,
     pdfDownloadEnabled: false,
     openalexStatus: "SUCCESS",
+    semanticScholarEnabled: true,
+    semanticScholarStatus: "SUCCESS",
+    semanticScholarRecordsFound: 1,
+    semanticScholarRecordsMerged: 1,
+    semanticScholarErrorsCount: 0,
+    semanticScholarRateLimitPolicy: "1 request every 1200ms, no parallel requests",
     unpaywallStatus: "SUCCESS",
     openalexRawCount: 1,
     crossrefRawCount: 0,
@@ -79,6 +85,8 @@ export function runRightsTests() {
 
   assert.equal(reportWithSummary.oa_resolution_enabled, true);
   assert.equal(reportWithSummary.unpaywall_status, "SUCCESS");
+  assert.equal(reportWithSummary.semantic_scholar_enabled, true);
+  assert.equal(reportWithSummary.semantic_scholar_records_merged, 1);
   assert.equal(reportWithSummary.unpaywall_records_checked, 1);
   assert.equal(reportWithSummary.eligible_for_pdf_download_count, 1);
   assert.equal(reportWithSummary.pdf_downloaded_count, 1);
