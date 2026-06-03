@@ -42,6 +42,20 @@ export async function resolveUnpaywallForDoi(params: {
 
   try {
     const response = await fetch(url);
+    if (response.status === 404) {
+      return {
+        is_oa: false,
+        oa_status: "NOT_FOUND",
+        best_oa_location: null,
+        best_pdf_url: null,
+        host_type: null,
+        license: null,
+        repository_institution: null,
+        evidence_url: null,
+        resolved_at: new Date().toISOString()
+      };
+    }
+
     if (!response.ok) {
       throw new Error(`Unpaywall API error: ${response.status} ${response.statusText}`);
     }
@@ -137,6 +151,16 @@ export async function resolveUnpaywallForPapers(params: {
     paper.unpaywall_best_pdf_url = resolution.best_pdf_url || undefined;
     paper.unpaywall_host_type = resolution.host_type || undefined;
     paper.unpaywall_license = resolution.license || undefined;
+
+    if (resolution.oa_status === "NOT_FOUND") {
+      paper.eligible_for_pdf_download = false;
+      paper.download_status = "metadata_only";
+      paper.rights_status = "closed_or_unknown_metadata";
+      paper.requires_user_authentication = true;
+      result.warnings.push(`DOI ${paper.doi}: Unpaywall metadata not found (404)`);
+      result.requiresAuthenticationCount++;
+      continue;
+    }
 
     // Eligibility logic
     const isEligible =

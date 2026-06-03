@@ -73,6 +73,29 @@ export async function runUnpaywallTests() {
       notebooklm_ready: true,
       simulated: false,
       error: null
+    },
+    {
+      document_type: "paper",
+      title: "Paper with 404 DOI",
+      identifier: "10.5555/244522.244865",
+      doi: "10.5555/244522.244865",
+      openalex_id: null,
+      authors_or_inventors: "Author D",
+      assignee: null,
+      year: 2024,
+      source: "openalex",
+      source_url: "https://example.org/404",
+      doi_url: "https://doi.org/10.5555/244522.244865",
+      abstract: null,
+      oa_status: "unknown",
+      is_oa: false,
+      pdf_url: null,
+      download_status: "metadata_only",
+      rights_status: "closed_or_unknown_metadata",
+      requires_user_authentication: true,
+      notebooklm_ready: true,
+      simulated: false,
+      error: null
     }
   ];
 
@@ -104,8 +127,14 @@ export async function runUnpaywallTests() {
           best_oa_location: null
         })
       } as Response;
+    } else if (urlString.includes("10.5555%2F244522.244865")) {
+      return {
+        ok: false,
+        status: 404,
+        statusText: "Not Found"
+      } as Response;
     }
-    return { ok: false, status: 404, statusText: "Not Found" } as Response;
+    return { ok: false, status: 500, statusText: "Internal Server Error" } as Response;
   };
 
   try {
@@ -134,11 +163,11 @@ export async function runUnpaywallTests() {
     });
 
     assert.equal(result.status, "SUCCESS");
-    assert.equal(result.recordsChecked, 2);
+    assert.equal(result.recordsChecked, 3);
     assert.equal(result.skippedNoDoiCount, 1);
     assert.equal(result.oaConfirmedCount, 1);
     assert.equal(result.eligibleForDownloadCount, 1);
-    assert.equal(result.requiresAuthenticationCount, 1);
+    assert.equal(result.requiresAuthenticationCount, 2);
 
     // Check individual records
     const oaPaper = papers.find((p) => p.doi === "10.1234/oa");
@@ -153,6 +182,13 @@ export async function runUnpaywallTests() {
     assert.equal(closedPaper?.unpaywall_oa_status, "closed");
     assert.equal(closedPaper?.eligible_for_pdf_download, false);
     assert.equal(closedPaper?.requires_user_authentication, true);
+
+    const notFoundPaper = papers.find((p) => p.doi === "10.5555/244522.244865");
+    assert.equal(notFoundPaper?.unpaywall_oa_status, "NOT_FOUND");
+    assert.equal(notFoundPaper?.eligible_for_pdf_download, false);
+    assert.equal(notFoundPaper?.download_status, "metadata_only");
+    assert.equal(notFoundPaper?.rights_status, "closed_or_unknown_metadata");
+    assert.equal(notFoundPaper?.requires_user_authentication, true);
 
     const noDoiPaper = papers.find((p) => p.identifier === "no-doi");
     assert.equal(noDoiPaper?.unpaywall_is_oa, undefined);

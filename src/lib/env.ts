@@ -4,6 +4,7 @@ export type KorpusCapabilities = {
   pdfDownloadEnabled: boolean;
   patentSearchEnabled: boolean;
   semanticScholarEnabled: boolean;
+  crossrefEnabled: boolean;
 };
 
 export type RunStoreMode = "memory" | "firestore";
@@ -31,7 +32,8 @@ export function getCapabilities(): KorpusCapabilities {
     oaResolutionEnabled: readBooleanEnv("ENABLE_OA_RESOLUTION"),
     pdfDownloadEnabled: readBooleanEnv("ENABLE_PDF_DOWNLOAD"),
     patentSearchEnabled: readBooleanEnv("ENABLE_PATENT_SEARCH"),
-    semanticScholarEnabled: readBooleanEnv("ENABLE_SEMANTIC_SCHOLAR")
+    semanticScholarEnabled: readBooleanEnv("ENABLE_SEMANTIC_SCHOLAR"),
+    crossrefEnabled: readBooleanEnv("ENABLE_CROSSREF")
   };
 }
 

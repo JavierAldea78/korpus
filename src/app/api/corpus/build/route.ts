@@ -27,7 +27,7 @@ import { createPaperSearchSummary, createPatentSearchSummary } from "@/services/
 import { searchCrossrefPapers } from "@/services/sources/crossref";
 import { searchOpenAlexPapers } from "@/services/sources/openalex";
 import { searchPatentMetadata } from "@/services/sources/patentsview";
-import { searchSemanticScholarPapers } from "@/services/sources/semanticScholar";
+import { searchSemanticScholarPapers, enrichPapersWithSemanticScholar } from "@/services/sources/semanticScholar";
 import { resolveUnpaywallForPapers } from "@/services/sources/unpaywall";
 import { downloadEligiblePdfs } from "@/services/pdfDownloader";
 import type { SourceSearchResult } from "@/services/sources/types";
@@ -161,7 +161,12 @@ export async function POST(request: NextRequest) {
       limit: 50,
       mailto: process.env.OPENALEX_MAILTO?.trim() || undefined
     });
-    const crossrefResult = await searchCrossrefPapers().catch(disabledCrossrefResult);
+    const crossrefResult = await searchCrossrefPapers({
+      query: activeRun.query,
+      limit: 50,
+      mailto: process.env.OPENALEX_MAILTO?.trim() || undefined,
+      enabled: capabilities.crossrefEnabled
+    });
     const basePaperRecords = dedupePaperRecords([...openalexResult.records, ...crossrefResult.records]);
     const semanticScholarResult = await searchSemanticScholarPapers({
       query: activeRun.query,
@@ -170,11 +175,19 @@ export async function POST(request: NextRequest) {
       apiKey: process.env.SEMANTIC_SCHOLAR_API_KEY?.trim() || undefined,
       enabled: capabilities.semanticScholarEnabled
     });
-    const paperRecords = dedupePaperRecords([...basePaperRecords, ...semanticScholarResult.records]);
+    let paperRecords = dedupePaperRecords([...basePaperRecords, ...semanticScholarResult.records]);
+
+    // Enrich papers with Semantic Scholar for additional metadata (citations, influential citations, etc.)
+    const enrichmentResult = await enrichPapersWithSemanticScholar({
+      papers: paperRecords,
+      apiKey: process.env.SEMANTIC_SCHOLAR_API_KEY?.trim() || undefined,
+      enabled: capabilities.semanticScholarEnabled
+    });
+
     const semanticScholarNewRecords = Math.max(0, paperRecords.length - basePaperRecords.length);
     const semanticScholarRecordsMerged = Math.max(
       0,
-      semanticScholarResult.records.length - semanticScholarNewRecords
+      semanticScholarResult.records.length + enrichmentResult.recordsMerged - semanticScholarNewRecords
     );
     const patentResult = await searchPatentMetadata({
       query: activeRun.query,
@@ -225,6 +238,11 @@ export async function POST(request: NextRequest) {
       openalexResult,
       crossrefResult,
       semanticScholarResult,
+      semanticScholarEnrichment: {
+        recordsMerged: enrichmentResult.recordsMerged,
+        errors: enrichmentResult.errors,
+        warnings: enrichmentResult.warnings
+      },
       semanticScholarEnabled: capabilities.semanticScholarEnabled,
       semanticScholarRecordsMerged,
       unpaywallResult,

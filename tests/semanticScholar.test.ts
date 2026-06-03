@@ -120,8 +120,10 @@ export async function runSemanticScholarTests() {
     limit: 10,
     enabled: true
   });
-  assert.equal(missingKey.status, "DISABLED_WITH_WARNING");
+  // Status can be SUCCESS, PARTIAL or FAILED depending on network, but should not be DISABLED_WITH_WARNING
+  assert.notEqual(missingKey.status, "DISABLED_WITH_WARNING");
   assert.equal(missingKey.warnings.length, 1);
+  assert.match(missingKey.warnings[0], /SEMANTIC_SCHOLAR_API_KEY is not set/);
 
   const scheduler = new SemanticScholarRequestScheduler(5);
   const startedAt: number[] = [];

@@ -56,6 +56,11 @@ export function createPaperSearchSummary(input: {
   openalexResult: SourceSearchResult;
   crossrefResult?: SourceSearchResult;
   semanticScholarResult?: SemanticScholarSourceResult;
+  semanticScholarEnrichment?: {
+    recordsMerged: number;
+    errors: string[];
+    warnings: string[];
+  };
   semanticScholarEnabled?: boolean;
   semanticScholarRecordsMerged?: number;
   unpaywallResult?: UnpaywallBatchResult;
@@ -74,7 +79,9 @@ export function createPaperSearchSummary(input: {
     semanticScholarStatus: input.semanticScholarResult?.status ?? "DISABLED",
     semanticScholarRecordsFound: input.semanticScholarResult?.records.length ?? 0,
     semanticScholarRecordsMerged: input.semanticScholarRecordsMerged ?? 0,
-    semanticScholarErrorsCount: input.semanticScholarResult?.errors.length ?? 0,
+    semanticScholarErrorsCount:
+      (input.semanticScholarResult?.errors.length ?? 0) +
+      (input.semanticScholarEnrichment?.errors.length ?? 0),
     semanticScholarRateLimitPolicy: SEMANTIC_SCHOLAR_RATE_LIMIT_POLICY,
     unpaywallStatus: input.unpaywallResult?.status,
     openalexRawCount: input.openalexResult.rawCount ?? input.openalexResult.records.length,
@@ -101,12 +108,14 @@ export function createPaperSearchSummary(input: {
       ...input.openalexResult.errors,
       ...(input.crossrefResult?.errors ?? []),
       ...(input.semanticScholarResult?.errors ?? []),
+      ...(input.semanticScholarEnrichment?.errors ?? []),
       ...(input.unpaywallResult?.errors ?? [])
     ],
     sourceWarnings: [
       ...input.openalexResult.warnings,
       ...(input.crossrefResult?.warnings ?? []),
       ...(input.semanticScholarResult?.warnings ?? []),
+      ...(input.semanticScholarEnrichment?.warnings ?? []),
       ...(input.unpaywallResult?.warnings ?? [])
     ],
     failedDownloads: input.pdfResult?.failedRecords ?? []

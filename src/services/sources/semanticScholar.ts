@@ -179,7 +179,7 @@ export function normalizeSemanticScholarPaper(
 async function fetchSemanticScholarQuery(params: {
   query: string;
   limit: number;
-  apiKey: string;
+  apiKey?: string;
 }): Promise<SemanticScholarSearchResponse> {
   return semanticScholarScheduler.schedule(async () => {
     const controller = new AbortController();
@@ -191,10 +191,13 @@ async function fetchSemanticScholarQuery(params: {
       url.searchParams.set("limit", Math.min(Math.max(params.limit, 1), 50).toString());
       url.searchParams.set("fields", SEMANTIC_SCHOLAR_FIELDS);
 
+      const headers: Record<string, string> = {};
+      if (params.apiKey) {
+        headers["x-api-key"] = params.apiKey;
+      }
+
       const response = await fetch(url, {
-        headers: {
-          "x-api-key": params.apiKey
-        },
+        headers,
         signal: controller.signal
       });
 
@@ -227,23 +230,16 @@ export async function searchSemanticScholarPapers(
     };
   }
 
-  if (!params.apiKey) {
-    return {
-      source: "semantic_scholar",
-      status: "DISABLED_WITH_WARNING",
-      records: [],
-      errors: [],
-      warnings: [
-        "ENABLE_SEMANTIC_SCHOLAR=true but SEMANTIC_SCHOLAR_API_KEY is not set. Semantic Scholar metadata search was skipped."
-      ],
-      rawCount: 0
-    };
-  }
-
   const queries = uniqueQueries(params.query, params.expandedQueries);
   const records: NormalizedPaperRecord[] = [];
   const warnings: string[] = [];
   const errors: string[] = [];
+
+  if (!params.apiKey) {
+    warnings.push(
+      "SEMANTIC_SCHOLAR_API_KEY is not set. Semantic Scholar search will run with standard rate limits."
+    );
+  }
   let rawCount = 0;
   const perQueryLimit = Math.max(1, Math.ceil(params.limit / Math.max(queries.length, 1)));
 
@@ -320,25 +316,71 @@ export async function enrichPapersWithSemanticScholar(
     };
   }
 
-  if (!params.apiKey) {
+  const papersToEnrich = params.papers.filter((p) => !!p.doi);
+  if (papersToEnrich.length === 0) {
     return {
       source: "semantic_scholar",
-      status: "DISABLED_WITH_WARNING",
+      status: "SUCCESS",
       recordsFound: 0,
       recordsMerged: 0,
-      warnings: [
-        "ENABLE_SEMANTIC_SCHOLAR=true but SEMANTIC_SCHOLAR_API_KEY is not set. Semantic Scholar enrichment was skipped."
-      ],
+      warnings: ["No papers with DOIs found for enrichment."],
       errors: []
     };
   }
 
-  return {
+  const result: SemanticScholarEnrichmentResult = {
     source: "semantic_scholar",
-    status: "DISABLED",
+    status: "SUCCESS",
     recordsFound: 0,
     recordsMerged: 0,
-    warnings: ["Direct per-paper Semantic Scholar enrichment is reserved for a future ticket to keep request volume conservative."],
+    warnings: [],
     errors: []
   };
+
+  if (!params.apiKey) {
+    result.warnings.push(
+      "SEMANTIC_SCHOLAR_API_KEY is not set. Enrichment will run with standard rate limits."
+    );
+  }
+
+  // Use the batch endpoint if possible, but for simplicity and safety with rate limits, 
+  // we'll do them in sequence using the scheduler we already have.
+  // In a real production app, /paper/batch would be better.
+  
+  for (const paper of papersToEnrich) {
+    try {
+      const doi = paper.doi!;
+      const encodedDoi = encodeURIComponent(`DOI:${doi}`);
+      const url = `https://api.semanticscholar.org/graph/v1/paper/${encodedDoi}?fields=${SEMANTIC_SCHOLAR_FIELDS}`;
+
+      const enrichmentData = await semanticScholarScheduler.schedule(async () => {
+        const headers: Record<string, string> = {};
+        if (params.apiKey) {
+          headers["x-api-key"] = params.apiKey;
+        }
+        const resp = await fetch(url, { headers });
+        if (resp.status === 404) return null;
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        return (await resp.json()) as SemanticScholarPaper;
+      });
+
+      if (enrichmentData) {
+        const normalized = normalizeSemanticScholarPaper(enrichmentData);
+        if (normalized) {
+          result.recordsFound++;
+          const merged = mergeSemanticScholarRecord(paper, normalized);
+          Object.assign(paper, merged);
+          result.recordsMerged++;
+        }
+      }
+    } catch (error) {
+      result.errors.push(`Enrichment failed for DOI ${paper.doi}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  if (result.errors.length > 0) {
+    result.status = result.recordsMerged > 0 ? "PARTIAL" : "FAILED";
+  }
+
+  return result;
 }
