@@ -361,6 +361,17 @@ export async function POST(request: NextRequest) {
       filesCreated: uploadedFiles.map(toGeneratedFileRecord)
     });
 
+    // Trigger Órbita DGX ingest (fire-and-forget, no bloquea la respuesta).
+    const orbitaIngestUrl = process.env.ORBITA_INGEST_URL?.trim();
+    const orbitaIngestSecret = process.env.ORBITA_INGEST_SECRET?.trim() ?? "";
+    if (orbitaIngestUrl && activeRun.querySlug) {
+      fetch(orbitaIngestUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ corpus: activeRun.querySlug, secret: orbitaIngestSecret }),
+      }).catch((err) => logServerError("Orbita ingest trigger failed", err));
+    }
+
     const finalRun = (await store.getRun(activeRun.runId)) ?? activeRun;
     return NextResponse.json(buildRunResponse(finalRun, false));
   } catch (error) {
